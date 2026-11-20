@@ -106,7 +106,7 @@ The model ID and MCMC parameters are defined in `code/config_model.R`. Set `mode
 * **Execution**: Run the generated shell scripts on your GPU server (refer to `code/gpu_instructions.md` for specific commands like `nohup ... &`).
 * **S02b_fit_models_gpu_import_posterior.R**: Once MCMC sampling is complete, this script imports the posterior samples back into the R Hmsc object.
 
-S02a, S02b, S03a, S03b, S04a and S04b support both model modes. S03c compares the available model results across folders. S05 and later scripts have not yet been adapted to process both components automatically. The `selected_models` list in `config_model.R` records the PA and aCp runs selected for prediction, but the prediction scripts still use their existing model paths.
+The current workflow uses the paired model mode. In `code/config_model.R`, `model_mode` is set to `"paired"`, and `selected_models` identifies the PA and aCp runs used by downstream scripts. S03c compares the available model results across folders.
 
 ### 3. Diagnostics & Evaluation
 * **S03 Series**: Visualizes MCMC convergence (trace plots, effective sample size).
@@ -217,10 +217,13 @@ These scripts are useful for testing the prediction engine before committing to 
 
 These scripts use earlier model and stand-data assumptions and should be reviewed before using them with a new model pair.
 
-#### Phase D: Paper figures (Run after S10)
-Scripts to create the publishing ready figures for the manuscript
+#### Phase D: Manuscript tables, figures, and supplementary material
 
-* `_utilities_paper_figs.R`
+These scripts prepare materials for the manuscript. Run each script after its own inputs are available; they do not all depend on S10.
+
+* `_utilities_paper_tables.R`: Creates an HTML table and a LaTeX table summarising covariates across the survey, METSO, and BAU groups. It needs the selected model's covariate keys and the survey and stand-level covariate datasets.
+* `_utilities_paper_figs.R`: Creates publication figures for model variance partitioning, Beta estimates, biodiversity metric consistency, and W1 marginal estimates. It uses outputs from S05/S06, S10a, and the metric-consistency analysis.
+* `_utilities_paper_supplements.R`: Creates `results/supplementary/Supplementary_Tables.xlsx` with species-level survey summaries and model-performance results. It needs the S05b metric table, fitted models, species information, and METSO holdout partitions.
 
 ## Authors and contact
 
