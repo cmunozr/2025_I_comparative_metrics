@@ -1,7 +1,7 @@
 #' DESCRIPTION:
-#' Creates publication figures summarising variance partitioning, fixed-effect
-#' estimates, and consistency among biodiversity metrics for the selected hurdle
-#' model components.
+#' _utilities_paper_figs.R: Creates publication figures for hurdle model
+#' diagnostics, biodiversity metric consistency, W1 national and regional
+#' marginal estimates, study area maps.
 #'
 #' METHODOLOGY:
 #' - Plots species-level variance partitioning for presence-absence and
@@ -9,14 +9,24 @@
 #' - Displays posterior support for forest-structure effects by species and
 #'   covariate.
 #' - Visualises rank concordance and top-10% overlap among biodiversity metrics.
-#' - Displays W1 national and regional marginal estimates across posterior draws.
+#' - Displays W1 marginal estimates across posterior draws, grouped by metric
+#'   dimension, with medians, 95% quantile intervals, and national directional support.
+#' - Maps the five regional groups using ELY boundaries,.
+#' - Maps survey route centroids and selected METSO stand centroids over the
+#'   regional groups, distinguishing routes retained in the biodiversity model.
 #'
 #' INPUTS:
 #' - Model selection: code/config_model.R (selected_models)
 #' - Parameter estimates: models/[selected_model]/parameter_estimates/
 #' - Species information: models/diagnostic_models_df.csv
+#' - Covariate labels: data/covariates/mapping_covariate_functions.xlsx
 #' - Metric consistency summary: results/consistency/q2_rank_summary.csv
 #' - S10a national and regional draws: results/causal_analysis/all_schemes_*_draws.csv
+#' - Regional boundaries: data/ELY/ELY_Regions.shp
+#' - Survey routes: data/fbs/vakiolinja/Vakiolinjat_routes.geojson
+#' - Model route IDs: models/unfitted_RData/unfitted_[selected PA model ID].RData
+#' - METSO stands: data/metso/treatment_control_stand_v4.gpkg and
+#'   results/matched_pairs_groups_metso.rds
 #'
 #' OUTPUTS:
 #' - models/hurdle_summary_figures/figure_variance_partitioning_hurdle.pdf
@@ -25,7 +35,10 @@
 #' - models/hurdle_summary_figures/figure_beta_estimates_hurdle.png
 #' - results/consistency/figure_q2_metric_consistency.pdf
 #' - results/consistency/figure_q2_metric_consistency.png
-#' - results/causal_analysis/figure_q1_w1_draws.pdf and .png
+#' - results/causal_analysis/figure_q1_w1_draws.pdf 
+#' - results/causal_analysis/figure_q1_w1_draws.png
+#' - results/figure_study_regions.pdf and .png
+#' - results/figure_study_area.pdf and .png
 
 library(tidyr)
 library(stringr)
@@ -521,12 +534,19 @@ regional_draws <- read.csv(file.path(causal_dir, "all_schemes_regional_draws.csv
   filter(scheme_code == "W1") |>
   transmute(metric, posterior, estimate = marginal_mean, panel = paste("Region", reg))
 
-metric_order <- c("EG_loss", "E_MSA_loss", "E_PDF_forced", "E_BCD",
-                  "E_FRic_loss", "E_PDF_unforced", "E_RaoQ_loss")
+metric_order <- c("E_MSA_loss", "EG_loss", "E_PDF_forced", "E_PDF_unforced",
+                  "E_FRic_loss", "E_RaoQ_loss", "E_BCD")
 metric_labels <- c(EG_loss = "EG-loss", E_MSA_loss = "EMSA-loss",
                    E_PDF_forced = "EPDF-Forced", E_BCD = "EBCD",
                    E_FRic_loss = "EFRic-loss", E_PDF_unforced = "EPDF-Unforced",
                    E_RaoQ_loss = "ERaoQ-loss")
+metric_groups <- c(E_MSA_loss = "Abundance", EG_loss = "Abundance",
+                   E_PDF_forced = "Species richness", E_PDF_unforced = "Species richness",
+                   E_FRic_loss = "Functional diversity", E_RaoQ_loss = "Functional diversity",
+                   E_BCD = "Community dissimilarity")
+group_order <- c("Abundance", "Species richness", "Functional diversity", "Community dissimilarity")
+group_colours <- c("Abundance" = "#0072B2", "Species richness" = "#E69F00",
+                   "Functional diversity" = "#009E73", "Community dissimilarity" = "#CC79A7")
 panel_order <- c("National", paste("Region", c("I", "II", "III", "IV", "V")))
 panel_titles <- c("National", "Region I (South)", "Region II (Central and East)",
                   "Region III (North)", "Region IV (South-central)",
@@ -534,7 +554,8 @@ panel_titles <- c("National", "Region I (South)", "Region II (Central and East)"
 names(panel_titles) <- panel_order
 q1_draws <- bind_rows(national_draws, regional_draws) |>
   filter(metric %in% metric_order, is.finite(estimate)) |>
-  mutate(metric = factor(metric, levels = rev(metric_order)),
+  mutate(group = factor(metric_groups[metric], levels = group_order),
+         metric = factor(metric, levels = rev(metric_order)),
          panel = factor(panel, levels = panel_order))
 
 q1_support <- national_draws |>
@@ -548,9 +569,13 @@ q1_panels <- lapply(panel_order, function(panel_name) {
   panel_data <- filter(q1_draws, panel == panel_name)
   ggplot(panel_data, aes(x = estimate, y = metric)) +
     geom_vline(xintercept = 0, colour = "grey55", linetype = "dashed", linewidth = 0.3) +
-    geom_violin(orientation = "y", fill = "#386cb0", colour = "#222222",
+    geom_violin(aes(fill = group), orientation = "y", colour = "black",
                 linewidth = 0.3, scale = "width", trim = TRUE) +
+    stat_summary(fun.min = function(x) quantile(x, 0.025),
+                 fun.max = function(x) quantile(x, 0.975),
+                 geom = "linerange", orientation = "y", linewidth = 0.55, colour = "black") +
     stat_summary(fun = median, geom = "point", size = 1.2, colour = "black") +
+    scale_fill_manual(values = group_colours, drop = FALSE, name = NULL) +
     scale_y_discrete(labels = if (panel_name == "National") national_labels else metric_labels,
                      drop = FALSE) +
     labs(title = panel_titles[[panel_name]],
@@ -563,11 +588,91 @@ q1_panels <- lapply(panel_order, function(panel_name) {
           axis.text.y = element_text(size = 7, colour = "black"),
           axis.text.x = element_text(size = 7, colour = "black"),
           axis.title.x = element_text(size = 8),
+          legend.text = element_text(size = 7),
           plot.margin = margin(t = 6, r = 4, b = 6, l = 4))
 })
 
-fig_q1_w1 <- wrap_plots(q1_panels, ncol = 2)
+fig_q1_w1 <- wrap_plots(q1_panels, ncol = 2, guides = "collect") &
+  theme(legend.position = "bottom")
 ggsave(file.path(causal_dir, "figure_q1_w1_draws.pdf"), fig_q1_w1,
        width = 190, height = 220, units = "mm", device = cairo_pdf)
 ggsave(file.path(causal_dir, "figure_q1_w1_draws.png"), fig_q1_w1,
        width = 190, height = 220, units = "mm", dpi = 500)
+
+# -------------------------------------------------------------------------
+# 5. Study Area
+# -------------------------------------------------------------------------
+
+ely_regions <- sf::st_read(file.path("data", "ELY", "ELY_Regions.shp"), quiet = TRUE) |>
+  mutate(region = case_when(
+    ely %in% c("01", "02", "03", "05", "06") ~ "I",
+    ely %in% c("09", "10") ~ "II",
+    ely %in% c("13", "14", "15") ~ "III",
+    ely %in% c("04", "07") ~ "IV",
+    ely %in% c("08", "11", "12") ~ "V",
+    ely == "16" ~ "Outside groups",
+    TRUE ~ NA_character_
+  ), region = factor(region, levels = c("I", "II", "III", "IV", "V", "Outside groups")))
+
+region_colours <- c("I" = "#E8C49A", "II" = "#B9D88A", "III" = "#8CC8C1",
+                    "IV" = "#9FB9E1", "V" = "#D4A4C5", "Outside groups" = "grey90")
+
+route_lines <- sf::st_read(file.path("data", "fbs", "vakiolinja", "Vakiolinjat_routes.geojson"),
+                           quiet = TRUE) |>
+  sf::st_transform(sf::st_crs(ely_regions)) |>
+  mutate(route_id = sub("^([0-9]+),.*", "\\1", name))
+
+model_env <- new.env(parent = emptyenv())
+pa_id <- sub("_thin_.*$", "", selected_models$PA)
+load(file.path("models", "unfitted_RData", paste0("unfitted_", pa_id, ".RData")),
+     envir = model_env)
+model_route_ids <- unique(as.character(model_env$models[[pa_id]]$studyDesign$vakio))
+
+route_points <- route_lines |>
+  mutate(route_status = factor(if_else(route_id %in% model_route_ids,
+                                       "Model routes", "Routes not retained"),
+                               levels = c("Model routes", "Routes not retained", "METSO stands"))) |>
+  sf::st_centroid()
+
+metso_ids <- readRDS(file.path("results", "matched_pairs_groups_metso.rds")) |>
+  pull(standid) |> unique()
+metso_stands <- sf::st_read(file.path("data", "metso", "treatment_control_stand_v4.gpkg"),
+                            quiet = TRUE) |>
+  filter(metso == 1, standid %in% metso_ids) |>
+  sf::st_transform(sf::st_crs(ely_regions))
+
+metso_points <- sf::st_centroid(metso_stands)
+
+study_map_base <- ggplot() +
+  geom_sf(data = ely_regions, aes(fill = region), colour = "grey45", linewidth = 0.15) +
+  scale_fill_manual(values = region_colours, breaks = c("I", "II", "III", "IV", "V"),
+                    name = "Region", drop = FALSE) +
+  scale_shape_manual(values = c("Model routes" = 22, "Routes not retained" = 24,
+                                "METSO stands" = 16),
+                     limits = c("Model routes", "Routes not retained", "METSO stands"),
+                     name = NULL, drop = FALSE,
+                     guide = guide_legend(override.aes = list(size = 2, alpha = 1, fill = "white"))) +
+  coord_sf(datum = NA) +
+  theme_void(base_size = 8, base_family = "sans") +
+  theme(plot.title = element_text(face = "bold", size = 9),
+        legend.title = element_text(size = 8), legend.text = element_text(size = 7),
+        legend.position = "bottom")
+
+map_routes <- study_map_base +
+  geom_sf(data = route_points, aes(shape = route_status), colour = "black",
+          fill = "white", size = 1.0, stroke = 0.3,
+          show.legend = c(shape = TRUE, fill = FALSE)) +
+  labs(title = "(a) Fixed-route bird survey")
+
+map_metso <- study_map_base +
+  geom_sf(data = metso_points, aes(shape = "METSO stands"), colour = "black", alpha = 0.35, size = 0.22,
+          show.legend = FALSE) +
+  labs(title = "(b) METSO stands")
+
+fig_study_area <- (map_routes + map_metso) +
+  plot_layout(guides = "collect") & theme(legend.position = "bottom", legend.box = "vertical")
+ggsave(file.path("results", "figure_study_area.pdf"), fig_study_area,
+       width = 190, height = 160, units = "mm", device = cairo_pdf, bg = "white")
+ggsave(file.path("results", "figure_study_area.png"), fig_study_area,
+       width = 190, height = 160, units = "mm", dpi = 500, bg = "white")
+
