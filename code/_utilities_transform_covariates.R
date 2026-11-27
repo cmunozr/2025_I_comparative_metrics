@@ -356,52 +356,28 @@ st_extend_line <- function(line, distance, end = "end") {
 
 #--------------------------
 
-#' Find a data folder by searching across multiple hard disks/mount points.
-#' This function works on Windows, Linux, and macOS.
+#' Find a data folder under the configured external-data roots.
 #'
 #' @param folder_name The name of the directory to search for (e.g., "tree_high_Europe").
+#' @param opt Character vector of root directories to search. Defaults to the
+#'   roots configured for the current platform in `config_model.R`.
 #' @return The full path to the folder if found, otherwise it throws an error.
 
-find_root_folder <- function(folder_name, opt = output_base_path )  {
-  
-  os <- Sys.info()['sysname']
-  
+find_root_folder <- function(
+  folder_name,
+  opt = get_platform_path(run_config$paths$covariate_search_roots)
+) {
   found_path <- NULL
-  
-  if (os == "Windows") {
-    drive_info <- shell('wmic logicaldisk get name', intern = TRUE)
-    search_roots <- trimws(grep("^[A-Z]:", drive_info, value = TRUE))
-    
-    for (root_path in search_roots) {
-      path_to_check <- file.path(root_path, folder_name)
-      if (dir.exists(path_to_check)) {
-        found_path <- path_to_check
-        break
-      }
-    }
-    
-  } else if (os %in% c("Linux", "Darwin")) {
 
-    search_locations <- c(opt, "/mnt", "/media", "/srv", "~")
-    
-    potential_parent_dirs <- unlist(lapply(search_locations, function(loc) {
-      suppressWarnings(list.dirs(loc, recursive = FALSE, full.names = TRUE))
-    }))
-    
-    all_search_paths <- c(potential_parent_dirs, search_locations)
-    
-    for (path in all_search_paths) {
-      full_path_to_check <- file.path(path, folder_name)
-      if (dir.exists(full_path_to_check)) {
-        found_path <- full_path_to_check
-        break # Exit the loop once the folder is found
-      }
+  search_roots <- unique(path.expand(opt))
+  for (root_path in search_roots) {
+    path_to_check <- file.path(root_path, folder_name)
+    if (dir.exists(path_to_check)) {
+      found_path <- path_to_check
+      break
     }
-    
-  } else {
-    stop("Unsupported operating system: ", os)
   }
-  
+
   if (!is.null(found_path)) {
     message(paste("Success! Found data at:", found_path))
     return(found_path)
@@ -637,10 +613,7 @@ split_utm_code <- function(code) {
 #'   'var_shultz'.
 #' @param output_root_dir A character string specifying the root directory
 #'   where the aggregated files will be saved.
-#' @param path_pattern A character string with the pattern in the file path to
-#'   be replaced. Default is "results".
-#' @param path_replacement A character string for the replacement in the file
-#'   path. Default is "D:".
+#' @param df A data frame used to retain polygons present in the covariate data.
 #'
 #' @return The function is used for its side effect of writing files to disk and
 #'   will invisibly return a character vector of the paths to the saved files.

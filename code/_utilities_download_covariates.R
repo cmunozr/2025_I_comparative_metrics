@@ -15,7 +15,7 @@
 #'
 #' OUTPUTS:
 #' - Raster downloads in the configured local folders, including `tree_high_Europe`,
-#'   `latvus`, Luke year folders, and `C:/DEM_Finland`.
+#'   `latvus`, Luke year folders, and the configured DEM folder.
 #'
 library(rvest)
 library(dplyr)
@@ -26,6 +26,8 @@ library(terra)
 library(tools)
 options(timeout = 1000)
 
+source(file.path("code", "config_model.R"))
+
 dict_covar <- read.csv(file.path("data", "covariates", "dictionary_covariates.csv"), sep = ";")
 
 years <- c(2009, 2011, 2013, 2015, 2017, 2019, 2021, 2023)
@@ -34,7 +36,8 @@ years <- c(2009, 2011, 2013, 2015, 2017, 2019, 2021, 2023)
 # Download TREE HEIGHT
 # https://www.sciencedirect.com/science/article/pii/S0034425723003486?via%3Dihub
 
-target_disk <- "D:"
+covariate_output_roots <- get_platform_path(run_config$paths$covariate_output_roots)
+target_disk <- covariate_output_roots[[1]]
 
 base_url <- "https://glad.umd.edu/users/Potapov/Europe_TCH/Tree_Height/"
 
@@ -50,7 +53,7 @@ tif_links <- links |>
   mutate(full_url = paste0(base_url, value)) |> # Construct full URL
   pull(full_url)
 
-download_dir <- paste0(target_disk, "\tree_high_Europe")
+download_dir <- file.path(target_disk, "tree_high_Europe")
 
 dir.create(download_dir, showWarnings = F)
 
@@ -107,7 +110,7 @@ get_all_disk_space_windows <- function() {
 #---------------------
 # Download from metsakeskus: LATVUS model
 
-preferred_disk_order <- c("D:", "E:")
+preferred_disk_order <- sub("/$", "", run_config$paths$covariate_output_roots$Windows)
 
 base_url <- "https://avoin.metsakeskus.fi/aineistot/Latvusmalli/Karttalehti/"
 
@@ -154,6 +157,7 @@ for(i in 1:length(folder_links)){
   
   # Prioritize by preferred_disk_order, then by most free space
   candidate_disks <- all_disk_info |>
+    filter(Caption %in% preferred_disk_order) |>
     mutate(
       preferred_order = match(Caption, preferred_disk_order), # Assign order based on preference
       preferred_order = ifelse(is.na(preferred_order), nrow(all_disk_info) + 1, preferred_order) # Put non-preferred at the end
@@ -237,7 +241,7 @@ dict_luke <- dict_covar |>
 
 base_url <- "http://www.nic.funet.fi/index/geodata/luke/vmi/"
 
-prefered_disk <- "D:"
+prefered_disk <- target_disk
 
 for(i in 1:nrow(dict_luke)){
   # i <- 1
@@ -330,7 +334,7 @@ download_tifs_recursive <- function(url, output_dir) {
 
 start_url <- "https://www.nic.funet.fi/index/geodata/mml/dem10m/2019/"
 
-output_folder <- "C:/DEM_Finland"
+output_folder <- get_platform_path(run_config$paths$dem_download_dir)
 dir.create(output_folder)
 
 download_tifs_recursive(url = start_url, output_dir = output_folder)

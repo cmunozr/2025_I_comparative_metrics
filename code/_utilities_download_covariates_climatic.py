@@ -1,17 +1,18 @@
 """Download Nordic climate data from the Copernicus Climate Data Store.
 
 The request selects precipitation and temperature variables for the Nordic
-region for 2008–2021. The ZIP archive is saved under ``D:/nordic_climate``.
+region for 2008–2023. The output directory is supplied by the caller.
 
 Input: CDS API credentials configured for ``cdsapi``.
-Output: ``D:/nordic_climate/may_to_aug_2008-2021.zip``.
+Output: the requested directory.
 """
 
+import argparse
 import cdsapi
-import os 
+from pathlib import Path
 
 # This script downloads climatic covariates from the Copernicus Climate Data Store (CDS)
-# for the Nordic region, specifically for the years 2008 to 2021.
+# for the Nordic region, specifically for the years 2008 to 2023.
 dataset = "insitu-gridded-observations-nordic"
 request = {
     "variable": [
@@ -51,9 +52,17 @@ request = {
 }
 
 
-output_directory = "D:/nordic_climate"
-output_filename = "may_to_aug_2008-2021.zip"
-full_path = os.path.join(output_directory, output_filename)
+parser = argparse.ArgumentParser(description="Download Nordic climate data.")
+parser.add_argument(
+    "--output-dir",
+    required=True,
+    type=Path,
+    help="Directory where the downloaded climate archive will be saved.",
+)
+output_directory = parser.parse_args().output_dir
+output_directory.mkdir(parents=True, exist_ok=True)
+output_filename = "may_to_aug_2008-2023.zip"
+full_path = output_directory / output_filename
 
 client = cdsapi.Client()
-client.retrieve(dataset, request, full_path)
+client.retrieve(dataset, request, str(full_path))

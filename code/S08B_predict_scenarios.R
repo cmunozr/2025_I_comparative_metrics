@@ -85,27 +85,17 @@ os <- Sys.info()['sysname']
 
 if (os == "Windows") {
   
-  wr_dir <- "results"
-  worker_tmp <- tempdir()
   n_cores <- max(1, floor(parallel::detectCores() / 2))
   
 } else if (os %in% c("Linux", "Darwin")) {
   
   n_cores <- min(32, floor(parallel::detectCores() / 2))
-  
-  node <- Sys.info()["nodename"]
-  
-  if (node == "lema") {
-    wr_dir <- NULL
-    worker_tmp <- NULL
-  } else if(node == "gurnah"){
-    wr_dir <- "/export/scratch/tmp/munozcs/results"
-    worker_tmp <- "/export/scratch/tmp/munozcs/Rtmp"
-  } else {
-    wr_dir <- NULL # here::here("results")
-    worker_tmp <- NULL # tempdir()
-  }
 }
+
+execution_paths <- get_execution_paths(run_config)
+wr_dir <- execution_paths$scenario_results_dir
+worker_tmp <- execution_paths$worker_tmp_dir
+if (os == "Windows" && is.null(worker_tmp)) worker_tmp <- tempdir()
 
 # Set to FALSE for full runs
 retry_failed_only <- TRUE

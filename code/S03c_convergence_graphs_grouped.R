@@ -29,7 +29,6 @@ library(dplyr)
 library(stringr)
 library(colorspace) 
 
-#setwd("E:/2025_I_comparative_metrics/")
 
 # --- 2. Setup Directories and Initialize Data Lists ---
 model_setup <- list.dirs("models", recursive = FALSE) |>

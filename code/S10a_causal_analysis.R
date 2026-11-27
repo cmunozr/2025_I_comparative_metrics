@@ -48,19 +48,8 @@ message("Start time: ", Sys.time())
 test <- FALSE
 expected_string <- "_expected_true"
 
-os <- Sys.info()["sysname"]
-if (os == "Windows") {
-  wr_dir <- "results"
-} else if (os %in% c("Linux", "Darwin")) {
-  node <- Sys.info()["nodename"]
-  if (node == "lema") {
-    wr_dir <- "results"
-  } else if (node == "gurnah") {
-    wr_dir <- "/export/scratch/tmp/munozcs/results"
-  } else {
-    wr_dir <- "results"
-  }
-}
+execution_paths <- get_execution_paths(run_config)
+wr_dir <- execution_paths$analysis_results_dir
 
 run_mode <- "draws"
 if (run_mode == "mean") {

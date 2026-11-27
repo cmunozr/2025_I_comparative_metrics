@@ -38,9 +38,57 @@ run_config <- list(
     execution_mode = 3,
     n_gpus_available = 2
   ),
+
+  # Paths for large spatial data, indexed by operating system.
+  paths = list(
+    # Roots searched for downloaded raster folders.
+    covariate_search_roots = list(
+      Windows = c("D:/", "E:/", "C:/"),
+      Linux = "/media/pitm/My Passport/",
+      Darwin = "/media/pitm/My Passport/"
+    ),
+    # Preferred locations for new downloads; Windows order is used for disk-space selection.
+    covariate_output_roots = list(
+      Windows = c("D:/", "E:/"),
+      Linux = "/media/pitm/My Passport/",
+      Darwin = "/media/pitm/My Passport/"
+    ),
+    dem_download_dir = list(
+      Windows = "C:/DEM_Finland",
+      Linux = "/media/pitm/My Passport/DEM_Finland",
+      Darwin = "/media/pitm/My Passport/DEM_Finland"
+    ),
+    execution_profiles = list(
+      gurnah = list(
+        scenario_results_dir = "/export/scratch/tmp/munozcs/results",
+        metric_results_dir = "/export/scratch/tmp/munozcs/results",
+        analysis_results_dir = "/export/scratch/tmp/munozcs/results",
+        worker_tmp_dir = "/export/scratch/tmp/munozcs/Rtmp"
+      ),
+      lema = list(
+        scenario_results_dir = NULL,
+        metric_results_dir = NULL,
+        analysis_results_dir = "results",
+        worker_tmp_dir = NULL
+      ),
+      Windows = list(
+        scenario_results_dir = "results",
+        metric_results_dir = "results",
+        analysis_results_dir = "results",
+        worker_tmp_dir = NULL
+      ),
+      default = list(
+        scenario_results_dir = NULL,
+        metric_results_dir = NULL,
+        analysis_results_dir = "results",
+        worker_tmp_dir = NULL
+      )
+    )
+  ),
   
   # Server environment (for execution_mode = 3)
   server = list(
+    # Remote Linux GPU-server paths; edit these centrally for your server.
     python_env = "/home/avesta/munozcs/Documents/hmsc-venv",
     nohup_dir = "/home/avesta/munozcs/Documents/nohup_chains",
     # Define the base server path for model files
@@ -77,4 +125,27 @@ generate_run_name <- function(config) {
     "_samples_", config$mcmc$samples,
     "_chains_", config$mcmc$n_chains
   )
+}
+
+get_platform_path <- function(path_by_platform, platform = Sys.info()[["sysname"]]) {
+  path <- path_by_platform[[platform]]
+  if (is.null(path)) {
+    stop("Set a path for this platform in run_config$paths: ", platform)
+  }
+  path
+}
+
+get_execution_paths <- function(
+  config = run_config,
+  host = Sys.info()[["nodename"]],
+  platform = Sys.info()[["sysname"]]
+) {
+  profiles <- config$paths$execution_profiles
+  if (host %in% names(profiles)) {
+    profiles[[host]]
+  } else if (platform %in% names(profiles)) {
+    profiles[[platform]]
+  } else {
+    profiles$default
+  }
 }

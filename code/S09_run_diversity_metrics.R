@@ -67,20 +67,12 @@ expected_string <- "_expected_true"
 os <- Sys.info()['sysname']
 if (os == "Windows") {
   n_cores <- max(1, floor(parallel::detectCores() / 2))
-  wr_dir <- "results"
 } else if (os %in% c("Linux", "Darwin")) {
   n_cores <- min(32, floor(parallel::detectCores() / 2))
-  node <- Sys.info()["nodename"]
-  
-  if (node == "lema") {
-    wr_dir <- NULL
-    worker_tmp <- NULL
-  } else if (node == "gurnah") {
-    wr_dir <- "/export/scratch/tmp/munozcs/results"
-  } else {
-    wr_dir <- NULL
-  }
 }
+
+execution_paths <- get_execution_paths(run_config)
+wr_dir <- execution_paths$metric_results_dir
 
 # Resolve directory destination based on comparison mode
 metrics_subfolder <- if (comparison_mode == "indomain_both") {

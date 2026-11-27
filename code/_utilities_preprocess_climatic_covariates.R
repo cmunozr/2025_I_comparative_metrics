@@ -23,14 +23,7 @@ library(sf)
 library(stringr)
 library(dplyr)
 
-os <- Sys.info()['sysname']
-
-if (os == "Windows") {
-  output_base_path <- "D:"
-} else if (os %in% c("Linux", "Darwin")) {
-  output_base_path <- "/media/pitm/My Passport/"
-}  
-
+source(file.path("code", "config_model.R"))
 source(file.path("code","_utilities_transform_covariates.R"))
 
 utm_200LR <- st_read(file.path("data", "utm35_zones", "TM35_karttalehtijako.gpkg"), layer = "utm200LR") |> 

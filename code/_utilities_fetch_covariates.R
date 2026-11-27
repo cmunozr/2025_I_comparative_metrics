@@ -35,16 +35,13 @@ library(zip)
 
 os <- Sys.info()['sysname']
 
-if (os == "Windows") {
-  output_base_path <- "D:"
-} else if (os %in% c("Linux", "Darwin")) {
-  #output_base_path <- "/home/avesta/munozcs/Documents/data/covariates/raw/"
-  output_base_path <- "/media/pitm/My Passport/"
-}
-
 if(!(Sys.getenv("RSTUDIO") == "1")){
   setwd(here::here())
 }
+
+source(file.path("code", "config_model.R"))
+covariate_output_roots <- get_platform_path(run_config$paths$covariate_output_roots)
+output_base_path <- covariate_output_roots[[1]]
 
 source(file.path("code","_utilities_transform_covariates.R"))
 
