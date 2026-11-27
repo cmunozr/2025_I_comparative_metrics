@@ -6,10 +6,14 @@ Establish what server you will use and how many GPUs are available to work with,
 ## 0.1 Environment Preparation & Driver Fixes
 *(Note: If the lab updates the host Ubuntu version, delete and completely recreate this virtual environment).*
 
+Create the virtual environment on the Linux GPU server. Its absolute path must match `run_config$server$python_env` in `code/config_model.R`. The R preparation script writes that value into each generated `_run_gpu_*.sh` script, which sources `$PYTHON_ENV/bin/activate` before running Python. Set `run_config$server$nohup_dir` to a writable server directory for the run logs as well.
+
 #### A. Initialize and upgrade virtual environment
 ```bash
+cd ~/Documents
 python -m venv hmsc-venv
 source hmsc-venv/bin/activate
+python --version
 python -m pip install --upgrade pip
 ```
 
@@ -73,8 +77,8 @@ pip show hmsc
 
 ## 1. Local Initialization
 
-Initiate the RDS and create the GPU call shell scripts locally by running the R preparation script:
-`S02_fit_models_gpu.R`
+Prepare the model RDS files and generate the GPU shell scripts locally by running:
+`code/S02a_fit_models_gpu.R`
 
 ## 2. Server Data Transfer
 
@@ -98,5 +102,5 @@ nohup /home/avesta/munozcs/Documents/*_run_gpu_0.sh & nohup /home/avesta/munozcs
 
 ## 5. Wait
 
-Wait until finishing, revise nohup_chains log. transfer to local pc. Import the chains to the Hmsc model used, using:
-`S02B_import_computed_posterior_gpu.R`
+Wait until the runs finish, review the `nohup_chains` logs, and transfer the results to the local computer. Import the chains into the Hmsc model using:
+`code/S02b_fit_models_gpu_import_posterior.R`

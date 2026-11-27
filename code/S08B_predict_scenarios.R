@@ -48,6 +48,7 @@ library(stringr)
 
 source(file.path("code", "config_model.R"))
 source(file.path("code", "_utilities_transform_covariates.R"))
+source(file.path("code", "_utilities_prediction_retry.R"))
 source(file.path("code", "_utilities_diversity_metrics_functions.R"))
 modelid <- run_config$model_id
 

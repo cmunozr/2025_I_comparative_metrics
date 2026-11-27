@@ -1,0 +1,21 @@
+{
+  "upload_type": "software",
+  "title": "Comparative Evaluation of Biodiversity Metrics for Reporting Business Biodiversity Impact: An Assessment on Finnish Forest Birds",
+  "description": "Code and functions for constructing Joint Species Distribution Models with Hmsc and comparing biodiversity metrics across environmental and forestry management scenarios using Finnish forest birds.",
+  "creators": [
+    {
+      "name": "Muñoz Rodriguez, Carlos Jair"
+    },
+    {
+      "name": "Sahlin, Ullrika"
+    }
+  ],
+  "license": "mit",
+  "language": "eng",
+  "keywords": [
+    "biodiversity metrics",
+    "Finnish forest birds",
+    "Hmsc",
+    "joint species distribution models"
+  ]
+}
