@@ -15,7 +15,7 @@ Biodiversity is declining rapidly, largely due to economic activities, posing si
 
 This project uses both R and Python. R is used for model definition, preparation and import, diagnostics, predictions, diversity metrics, and downstream analyses. Python is used by the climate-data downloader and by the Hmsc-HPC engine for GPU model fitting. Install only the dependencies for the stages you plan to run.
 
-* [R](https://cran.r-project.org/mirrors.html) version 4.4.2 or upper
+* [R](https://cran.r-project.org/mirrors.html) version 4.5.2 (the version recorded in `renv.lock`)
 * [RStudio](https://www.rstudio.com/products/rstudio/download/#download) version 1.4 or upper
 * [Python](https://www.python.org/downloads/) version 3.10 or upper (required for GPU acceleration)
 * This repository (2025_I_comparative_metrics)
@@ -24,59 +24,20 @@ This project uses both R and Python. R is used for model definition, preparation
 
 #### R Libraries
 
-Standard CRAN packages used across scripts:
+The root-level [`renv.lock`](renv.lock) records the R package versions used by the project scripts and Quarto documents, including their required dependencies. From the repository root, install `renv` if needed and restore the recorded environment:
 
-| Package | Version |
-|---|---|
-| matrixStats | 1.5.0 |
-| Hmsc | 3.3.7 |
-| tidyverse | 2.0.0 |
-| data.table | 1.17.8 |
-| terra | 1.8.86 |
-| sf | 1.0.23 |
-| maps | 3.4.3 |
-| ape | 5.8.1 |
-| taxize | 0.10.0 |
-| remotes | 2.5.0 |
-| phytools | 2.5.2 |
-| openxlsx | 4.2.8.1 |
-| tidyterra | 0.7.2 |
-| viridis | 0.6.5 |
-| lwgeom | 0.2.14 |
-| ggrepel | 0.9.6 |
-| gt | 1.1.0 |
-| exactextractr | 0.10.0 |
-| patchwork | 1.3.2 |
-| dplyr | 1.1.4 |
-| units | 1.0.0 |
-| car | 3.1.3 |
-| arrow | 23.0.0 |
-| zip | 2.3.3 |
-| geometry | 0.5.2 |
-| jsonify | 1.2.3 |
-| here | 1.0.2 |
-| FD | 1.0.12.3 |
-
-Other directly referenced R packages include `pROC`, `mop`, `fixest`, `foreach`, `doParallel`, `readxl`, `ggplot2`, and `purrr`.
-
-GitHub/Custom packages (installation required via devtools or remotes):
-
+```r
+install.packages("renv")
+renv::restore()
 ```
-# install_github("eliotmiller/clootl")
-clootl
-# install_github("luomus/finbif")
-finbif
-```
+
+The lockfile was created with R 4.5.2. Use that R version to restore the closest match to the recorded environment. Packages used only by optional scripts are included in the lockfile too.
 
 #### Python Dependencies
 
-For GPU model fitting, create the Linux virtual environment described in [code/gpu_instructions.md](code/gpu_instructions.md) and install:
+For GPU model fitting, create the Linux virtual environment described in [code/gpu_instructions.md](code/gpu_instructions.md). The package versions and GPU details recorded for the analysis environment are in [code/gpu-environment-linux.txt](code/gpu-environment-linux.txt). This records the environment used for the analysis; it does not install or recreate that environment.
 
-```
-tensorflow[and-cuda]
-tensorflow-probability==0.24.0
-hmsc-hpc
-```
+The GPU Python environment is separate from the R environment; follow the Linux setup instructions to create it.
 
 The separate [climate-data downloader](code/_utilities_download_covariates_climatic.py) uses `cdsapi`. It is needed only when downloading those climate data.
 
@@ -91,6 +52,14 @@ This README provides a quick-start guide. For detailed function references (e.g.
 ## How to run
 
 The workflow is organized into sequential scripts (prefixed S01, S02, etc.) located in the `code/` directory.
+
+### Machine-specific paths
+
+Project folders such as `data/`, `models/`, and `results/` are relative to the repository. Edit the `paths` and `server` sections in [code/config_model.R](code/config_model.R) when your machine stores large covariates or GPU outputs elsewhere. The `paths$covariate_search_roots` values tell the R covariate scripts where to find downloaded raster folders; `paths$covariate_output_roots` and `paths$dem_download_dir` tell the download scripts where to write them. The `paths$execution_profiles` section sets results and temporary directories by compute host or operating system. Add or edit a profile for your host if needed. GPU Python and log directories remain under `server`.
+
+The S01 Quarto file also has a local `root.dir` setting used when running chunks interactively. Point it to your checkout if you run those chunks from another computer.
+
+The forest raster downloader currently checks free disk space with Windows `wmic`. Run that downloader on Windows or provide the raster files under one of the configured search roots.
 
 ### 1. Data Preparation & Model Definition
 * **S01_define_models_finland_route_year.qmd**:
@@ -188,7 +157,7 @@ These files contain core mathematical functions, model definitions, and predicti
 * `_utilities_transform_covariates.R` (Covariate processing and Hmsc XData construction)
 * `_utilities_prediction_retry.R`: provides `filter_failed_tasks()`, which `S08B_predict_scenarios.R` uses to select prediction batches whose Parquet output is missing or empty, or whose error log indicates that a retry is needed. The workflow script sources this utility; do not run it directly.
 
-`config_model.R` is the central control point for model selection and run settings. The numbered scripts act as workflow drivers; shared utility functions are sourced by the relevant drivers. Server-specific GPU paths are grouped in the `server` section of this configuration.
+`config_model.R` is the central control point for model selection, run settings, and machine-specific paths. The numbered scripts act as workflow drivers; shared utility functions are sourced by the relevant drivers. GPU-specific paths are grouped in the `server` section of this configuration.
 
 ### 2. Data Preparation Tools (Run-Once)
 These are standalone scripts used to fetch raw data, construct specific datasets (e.g., the "Metso" conservation areas), or prepare inputs for later analysis. Run them when their inputs need to be created or updated; some can overwrite existing files.
@@ -196,7 +165,7 @@ These are standalone scripts used to fetch raw data, construct specific datasets
 #### Phase A: Initial Setup (Run before S01)
 * **Covariate Acquisition:**
     * `_utilities_download_covariates.R`: Downloads the forest and other spatial covariate datasets used for extraction.
-    * `_utilities_download_covariates_climatic.py`: Downloads the Nordic climate data used for the climatic covariates.
+    * `_utilities_download_covariates_climatic.py`: Downloads the Nordic climate data used for the climatic covariates. Set the destination to a folder under one of the configured covariate search roots, for example: `python code/_utilities_download_covariates_climatic.py --output-dir "D:/nordic_climate"`.
     * `_utilities_download_metsakeskus.R`: Downloads Metsäkeskus forest stand datasets.
 * **Covariate Pre-processing:**
     * `_utilities_preprocess_climatic_covariates.R`: Prepares the downloaded climate data for covariate extraction.
