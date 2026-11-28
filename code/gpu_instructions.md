@@ -75,6 +75,26 @@ python -c "import hmsc; print('Hmsc installed successfully.')"
 pip show hmsc
 ```
 
+#### G. Record the GPU environment
+
+On the GPU server used for the analysis, activate the virtual environment and run:
+
+```bash
+{
+  date -Is
+  uname -a
+  python --version
+  python -m pip freeze --all
+  nvidia-smi
+} > gpu-environment-linux.txt 2>&1
+```
+
+Developer: copy `gpu-environment-linux.txt` into the repository and commit it. It records the Python packages, Hmsc-HPC revision, and GPU host details used for the analysis.
+
+Maintainer: Update it if you change the environment.
+
+Reviewer: use it as a reference when setting up their own GPU environment.
+
 ## 1. Local Initialization
 
 Prepare the model RDS files and generate the GPU shell scripts locally by running:
@@ -86,18 +106,20 @@ Using FileZilla, copy the folder containing the generated model scripts and `.rd
 
 ## 3. Make them executable in linux
 
-Move to your target directory on the server and make the execution scripts executable:
+Move to the directory where you copied the scripts and make them executable:
 ```bash
-chmod +x ~/Documents/*_run_gpu_*.sh
-# Example: chmod +x ~/Documents/fbs_M003_run_gpu_*.sh
+cd ~/Documents  # Change this to the directory where you copied the scripts.
+chmod +x ./*_run_gpu_*.sh
+# Example: chmod +x ./fbs_M003_run_gpu_*.sh
 ```
 
 ## 4. Run 
 
-Run the python command using something like:
+From the directory containing the scripts, run:
 
 ```bash
-nohup /home/avesta/munozcs/Documents/*_run_gpu_0.sh & nohup /home/avesta/munozcs/Documents/*_run_gpu_1.sh &
+nohup ./*_run_gpu_0.sh &
+nohup ./*_run_gpu_1.sh &
 ```
 
 ## 5. Wait
