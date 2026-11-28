@@ -105,7 +105,7 @@ library(dplyr)
 ### Global Options & Helper Functions
 
 ```{r}
-source(file.path("code", "config_model.r"))
+source(file.path("code", "config_model.R"))
 ```
 
 
