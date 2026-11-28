@@ -23,7 +23,7 @@ library(mop)
 
 # 1. Setup
 
-source(file.path("code", "config_model.r"))
+source(file.path("code", "config_model.R"))
 
 model_nm <- run_config$model_id
 
