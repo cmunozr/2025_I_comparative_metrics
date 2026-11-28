@@ -19,7 +19,7 @@ python -m pip install --upgrade pip
 
 #### B. Install Hmsc-HPC framework and requirements
 ```bash
-python -m pip install git+https://github.com/hmsc-r/hmsc-hpc.git@main
+python -m pip install git+https://github.com/hmsc-r/hmsc-hpc.git@2ba65f2490ca9fb5868332123dcd9f57ce63a124
 python -m pip install tensorflow-probability==0.24.0
 ```
 
