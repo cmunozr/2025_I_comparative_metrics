@@ -58,6 +58,7 @@ run_config <- list(
       Linux = "/media/pitm/My Passport/DEM_Finland",
       Darwin = "/media/pitm/My Passport/DEM_Finland"
     ),
+    # Select results and temporary paths by host name, then operating system, then default.
     execution_profiles = list(
       gurnah = list(
         scenario_results_dir = "/export/scratch/tmp/munozcs/results",
@@ -112,6 +113,7 @@ run_config <- list(
   ) 
 )
 
+# Fitted runs used by downstream scripts; update these when selecting different fits.
 selected_models <- list(
   PA = "fbs_M017PA_thin_150_samples_1000_chains_4",
   aCp = "fbs_M017aCp_thin_250_samples_1000_chains_4"
