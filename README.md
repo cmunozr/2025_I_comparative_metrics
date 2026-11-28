@@ -39,7 +39,7 @@ For GPU model fitting, create the Linux virtual environment described in [code/g
 
 The GPU Python environment is separate from the R environment; follow the Linux setup instructions to create it.
 
-The separate [climate-data downloader](code/_utilities_download_covariates_climatic.py) uses `cdsapi`. It is needed only when downloading those climate data.
+The separate [climate-data downloader](code/_utilities_download_covariates_climatic.py) uses `cdsapi`. See the [CDS API setup manual](https://cds.climate.copernicus.eu/en/how-to-api).
 
 ## Documentation
 
