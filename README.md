@@ -209,6 +209,18 @@ These scripts prepare materials for the manuscript. Run each script after its ow
 * `_utilities_paper_figs.R`: Creates publication figures for model variance partitioning, Beta estimates, biodiversity metric consistency, and W1 marginal estimates. It uses outputs from S05/S06, S10a, and the metric-consistency analysis.
 * `_utilities_paper_supplements.R`: Creates `results/supplementary/Supplementary_Tables.xlsx` with species-level survey summaries and model-performance results. It needs the S05b metric table, fitted models, species information, and METSO holdout partitions.
 
+## Software references
+
+* Laliberté, E., Legendre, P., & Shipley, B. (2014). *FD: Measuring Functional Diversity from Multiple Traits, and Other Tools for Functional Ecology*. R package, version 1.0-12.3. [Package citation](https://mirror.linux.ncsu.edu/cran/web/packages/FD/citation.html).
+* Dray, S., & Dufour, A.-B. (2007). The ade4 package: implementing the duality diagram for ecologists. *Journal of Statistical Software, 22*(4), 1–20. [https://doi.org/10.18637/jss.v022.i04](https://doi.org/10.18637/jss.v022.i04).
+* Tikhonov, G., et al. (2020). Joint species distribution modelling with the R-package Hmsc. *Methods in Ecology and Evolution, 11*, 442–447. [https://doi.org/10.1111/2041-210X.13345](https://doi.org/10.1111/2041-210X.13345).
+
+The package versions used are recorded in [`renv.lock`](renv.lock).
+
+* Kangas, J., & Wunder, S. (2026). *Voluntary national conservation payments retain biodiversity-relevant forest structure* [preprint]. [Research Square](https://doi.org/10.21203/rs.3.rs-10814387/v1).
+
+* Ovaskainen, O., Winter, S., Tikhonov, G., et al. (2026). A digital twin for real-time biodiversity forecasting with citizen science data. *Nature Ecology & Evolution, 10*, 481–495. [https://doi.org/10.1038/s41559-025-02966-3](https://doi.org/10.1038/s41559-025-02966-3).
+
 ## Authors and contact
 
 ## Main developers
@@ -233,4 +245,4 @@ This project is licensed under the MIT License - see [LICENSE](LICENSE) for deta
 
 ## Software citation and release
 
-The repository includes [Zenodo metadata](.zenodo.json) to prepare a software record. Create a versioned GitHub release and archive it with Zenodo to obtain a DOI for that specific version. Add the resulting DOI and the Zenodo-generated citation here after the record is created.
+The repository includes [Zenodo metadata](.zenodo.json) to prepare a software record.
