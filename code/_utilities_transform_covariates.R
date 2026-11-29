@@ -9,7 +9,7 @@
 #' - Aggregates extracted values using the configured covariate mappings and
 #'   builds aligned Hmsc `XData` objects.
 #' - Includes helpers for aligning prediction covariates with a fitted Hmsc
-#'   design matrix and identifying prediction batches to retry.
+#'   design matrix.
 #'
 #' INPUTS:
 #' - Raster files, polygon features, covariate mapping tables, and reference data
@@ -19,7 +19,7 @@
 #' OUTPUTS:
 #' - Cropped rasters, intermediate extraction files, and Hmsc `XData` files at
 #'   paths supplied to the functions.
-#' - Processed covariate matrices and retry task lists returned by the helpers.
+#' - Processed covariate matrices returned by the helpers.
 #'
 #' Crop multiple rasters based on a vector mask
 #'
@@ -356,52 +356,28 @@ st_extend_line <- function(line, distance, end = "end") {
 
 #--------------------------
 
-#' Find a data folder by searching across multiple hard disks/mount points.
-#' This function works on Windows, Linux, and macOS.
+#' Find a data folder under the configured external-data roots.
 #'
 #' @param folder_name The name of the directory to search for (e.g., "tree_high_Europe").
+#' @param opt Character vector of root directories to search. Defaults to the
+#'   roots configured for the current platform in `config_model.R`.
 #' @return The full path to the folder if found, otherwise it throws an error.
 
-find_root_folder <- function(folder_name, opt = output_base_path )  {
-  
-  os <- Sys.info()['sysname']
-  
+find_root_folder <- function(
+  folder_name,
+  opt = get_platform_path(run_config$paths$covariate_search_roots)
+) {
   found_path <- NULL
-  
-  if (os == "Windows") {
-    drive_info <- shell('wmic logicaldisk get name', intern = TRUE)
-    search_roots <- trimws(grep("^[A-Z]:", drive_info, value = TRUE))
-    
-    for (root_path in search_roots) {
-      path_to_check <- file.path(root_path, folder_name)
-      if (dir.exists(path_to_check)) {
-        found_path <- path_to_check
-        break
-      }
-    }
-    
-  } else if (os %in% c("Linux", "Darwin")) {
 
-    search_locations <- c(opt, "/mnt", "/media", "/srv", "~")
-    
-    potential_parent_dirs <- unlist(lapply(search_locations, function(loc) {
-      suppressWarnings(list.dirs(loc, recursive = FALSE, full.names = TRUE))
-    }))
-    
-    all_search_paths <- c(potential_parent_dirs, search_locations)
-    
-    for (path in all_search_paths) {
-      full_path_to_check <- file.path(path, folder_name)
-      if (dir.exists(full_path_to_check)) {
-        found_path <- full_path_to_check
-        break # Exit the loop once the folder is found
-      }
+  search_roots <- unique(path.expand(opt))
+  for (root_path in search_roots) {
+    path_to_check <- file.path(root_path, folder_name)
+    if (dir.exists(path_to_check)) {
+      found_path <- path_to_check
+      break
     }
-    
-  } else {
-    stop("Unsupported operating system: ", os)
   }
-  
+
   if (!is.null(found_path)) {
     message(paste("Success! Found data at:", found_path))
     return(found_path)
@@ -637,10 +613,7 @@ split_utm_code <- function(code) {
 #'   'var_shultz'.
 #' @param output_root_dir A character string specifying the root directory
 #'   where the aggregated files will be saved.
-#' @param path_pattern A character string with the pattern in the file path to
-#'   be replaced. Default is "results".
-#' @param path_replacement A character string for the replacement in the file
-#'   path. Default is "D:".
+#' @param df A data frame used to retain polygons present in the covariate data.
 #'
 #' @return The function is used for its side effect of writing files to disk and
 #'   will invisibly return a character vector of the paths to the saved files.
@@ -1011,6 +984,125 @@ get_process_plan <- function(output_rds_paths,
 
 #----------------------
 
+#' Apply one transformation from the project mapping using a shared context.
+#'
+#' Keeping transformation implementations behind this registry lets the
+#' project add a transformation without expanding the dispatcher in
+#' `compute_covariate()`.
+.covariate_transformers <- list(
+  old_grow = function(context) {
+    old_grow(context$value, context$polygon_id)
+  },
+  old_grow_ratio = function(context) {
+    old_grow_ratio(context$value, context$polygon_id)
+  },
+  old_grow_agesum = function(context) {
+    old_grow_agesum(context$value, context$polygon_id)
+  },
+  weighted_mean = function(context) {
+    weighted_mean(context$value, context$coverage_fraction)
+  },
+  weighted_sd = function(context) {
+    weighted_sd(context$value, context$coverage_fraction)
+  },
+  ratio = function(context) {
+    ratio(context$coverage_fraction, context$value)
+  },
+  max_ = function(context) {
+    max_(context$value)
+  },
+  identity = function(context) {
+    identity(context$value)
+  },
+  bin = function(context) {
+    x <- if (context$var_pre_processed %in% names(context$previous_results)) {
+      context$previous_results[[context$var_pre_processed]]
+    } else {
+      context$value
+    }
+    args <- list(x = x)
+    if (!is.null(context$aux)) args$aux <- context$aux
+    do.call(bin, args)
+  },
+  bin_pix = function(context) {
+    args <- list(x = context$value)
+    if (!is.null(context$aux)) args$aux <- context$aux
+    do.call(bin_pix, args)
+  },
+  bin_avg = function(context) {
+    args <- list(x = context$value, w = context$coverage_fraction)
+    if (!is.null(context$aux)) args$aux <- context$aux
+    do.call(bin_avg, args)
+  },
+  bin_value = function(context) {
+    args <- list(x = context$value)
+    if (!is.null(context$aux)) args$aux <- context$aux
+    do.call(bin_value, args)
+  },
+  bin_spr = function(context) {
+    if (is.null(context$spruce_data)) {
+      stop("spruce_data must be supplied for bin_spr.")
+    }
+    spruce_index <- match(
+      as.character(context$polygon_id),
+      as.character(context$spruce_data$polygon_id)
+    )
+    args <- list(
+      x = context$value,
+      w = context$coverage_fraction,
+      spr = context$spruce_data$spr[spruce_index]
+    )
+    if (!is.null(context$aux)) args$aux <- context$aux
+    do.call(bin_spr, args)
+  }
+)
+
+.apply_covariate_transform <- function(task, current_group_data, group_key,
+                                       previous_results, spruce_data) {
+  transform_name <- as.character(task$function_to)
+  transform <- .covariate_transformers[[transform_name]]
+  if (is.null(transform)) {
+    stop("Unsupported covariate transformation: ", transform_name)
+  }
+
+  aux <- task$aux_value
+  if (!is.na(aux)) {
+    aux <- as.numeric(aux)
+  } else {
+    aux <- NULL
+  }
+
+  context <- list(
+    value = current_group_data$value,
+    coverage_fraction = current_group_data$coverage_fraction,
+    polygon_id = group_key$polygon_id,
+    var_pre_processed = task$var_pre_processed,
+    previous_results = previous_results,
+    spruce_data = spruce_data,
+    aux = aux
+  )
+
+  transform(context)
+}
+
+.aggregate_covariate_group <- function(current_group_data, group_key,
+                                       plan_for_this_file, spruce_data) {
+  results <- list()
+
+  for (i in seq_len(nrow(plan_for_this_file))) {
+    task <- plan_for_this_file[i, ]
+    results[[task$var_target]] <- .apply_covariate_transform(
+      task = task,
+      current_group_data = current_group_data,
+      group_key = group_key,
+      previous_results = results,
+      spruce_data = spruce_data
+    )
+  }
+
+  as_tibble(results)
+}
+
 #' Process a single covariate file. Returns a tibble of results for that specific variable
 #'
 #' Reads a specific intermediate `.rds` file, applies aggregation functions defined in
@@ -1046,70 +1138,19 @@ compute_covariate <- function(var_name, file_path, mapping_functions, spruce_dat
   
   if (nrow(plan_for_this_file) == 0) return(NULL)
   
-  # Core Aggregation Logic
   var_by_polygon <- raw_data |> 
     group_by(polygon_id, year) |> 
-    group_modify(~ {
-      current_group_data <- .x
-      group_key <- .y 
-      results <- list()
-      
-      for (i in 1:nrow(plan_for_this_file)) {
-        task <- plan_for_this_file[i, ]
-        args <- list()
-        
-        # Mapping arguments based on function type
-        if (task$function_to %in% c("old_grow", "old_grow_ratio", "old_grow_agesum")) {
-          args$stand_age <- current_group_data$value
-          args$polygon_id <- group_key$polygon_id
-        } else if (task$function_to %in% c("weighted_mean", "weighted_sd")) {
-          args$x <- current_group_data$value
-          args$w <- current_group_data$coverage_fraction
-        } else if (task$function_to == "ratio") {
-          args$cov_frac <- current_group_data$coverage_fraction
-          args$val <- current_group_data$value
-        } else if (task$function_to == "max_") {
-          args$x <- current_group_data$value
-        } else if (task$function_to == "identity") {
-          args$x <- current_group_data$value
-        } else if (task$function_to == "bin") {
-          # Dependent on previous results in this loop
-          if (task$var_pre_processed %in% names(results)) {
-            args$x <- results[[task$var_pre_processed]]
-          } else {
-            args$x <- current_group_data$value
-          }
-        } else if (task$function_to == "bin_pix") {
-          args$x <- current_group_data$value
-        } else if (task$function_to == "bin_avg") {
-          args$x <- current_group_data$value
-          args$w <- current_group_data$coverage_fraction
-        } else if (task$function_to == "bin_value") {
-          args$x <- current_group_data$value
-        } else if (task$function_to == "bin_spr") {
-          if (is.null(spruce_data)) {
-            stop("spruce_data must be supplied for bin_spr.")
-          }
-          spruce_index <- match(
-            as.character(group_key$polygon_id),
-            as.character(spruce_data$polygon_id)
-          )
-          args$x <- current_group_data$value
-          args$w <- current_group_data$coverage_fraction
-          args$spr <- spruce_data$spr[spruce_index]
-        }
-        
-        if (!is.na(task$aux_value)) {
-          args$aux <- as.numeric(task$aux_value)
-        }
-        
-        # Execute the function dynamically
-        results[[task$var_target]] <- do.call(task$function_to, args)
-      }
-      as_tibble(results)
-    })
+    group_modify(~ .aggregate_covariate_group(
+      current_group_data = .x,
+      group_key = .y,
+      plan_for_this_file = plan_for_this_file,
+      spruce_data = spruce_data
+    ))
   
-  # Climate Data Pivot Logic
+  .reshape_climate_covariate(var_by_polygon, raw_data, plan_for_this_file)
+}
+
+.reshape_climate_covariate <- function(var_by_polygon, raw_data, plan_for_this_file) {
   if (!is.null(raw_data$dataset) && raw_data$dataset[1] == "clim") {
     
     var_by_polygon <- var_by_polygon |>
@@ -1155,6 +1196,60 @@ compute_covariate <- function(var_name, file_path, mapping_functions, spruce_dat
 #' @return A \code{tibble} representing the final `XData`. This object is also 
 #'   saved as an `.rds` file in \code{folder_name}.
 #' @export
+
+.merge_covariate_results <- function(valid_results, ref_data, data_sufix) {
+  if (data_sufix == "metso" | data_sufix == "control") {
+    ref_data <- ref_data |>
+      dplyr::rename(sampleUnit = standid) |>
+      dplyr::mutate(sampleUnit = as.factor(sampleUnit)) |>
+      sf::st_drop_geometry()
+  }
+
+  merged_new_data <- valid_results |>
+    purrr::reduce(full_join, by = "polygon_id") |>
+    right_join(
+      y = distinct(dplyr::select(ref_data, sampleUnit)),
+      join_by("polygon_id" == "sampleUnit")
+    ) |>
+    ungroup()
+
+  index_complete <- complete.cases(merged_new_data)
+  merged_data <- merged_new_data[index_complete, ]
+  polygon_id <- unique(merged_data$polygon_id)
+  NA_polygon_id <- unique(merged_new_data$polygon_id[!index_complete])
+  merged_data <- merged_data |> dplyr::select(-polygon_id)
+
+  list(
+    data = merged_data,
+    polygon_id = polygon_id,
+    NA_polygon_id = NA_polygon_id
+  )
+}
+
+.save_hmsc_XData <- function(final_path, merged_data, polygon_id,
+                             NA_polygon_id, run_new) {
+  if (run_new) {
+    old_XData <- readRDS(final_path)
+
+    if (!is.data.frame(old_XData)) {
+      old_XData <- old_XData$XData
+    }
+
+    final_XData <- dplyr::bind_cols(old_XData, merged_data)
+  } else {
+    final_XData <- merged_data
+  }
+
+  final_object <- list(
+    polygon_id = polygon_id,
+    NA_polygon_id = NA_polygon_id,
+    XData = final_XData
+  )
+  saveRDS(final_object, file = final_path)
+  message("Successfully saved XData_hmsc.rds")
+
+  invisible(NULL)
+}
 
 construct_hmsc_XData <- function(folder_name, 
                              run_calc = FALSE, 
@@ -1222,36 +1317,11 @@ construct_hmsc_XData <- function(folder_name,
   
   if (length(valid_results) == 0) stop("No results generated.")
   
-  if (data_sufix == "metso" | data_sufix == "control") {
-    ref_data <- ref_data |> 
-      dplyr::rename(sampleUnit = standid) |> 
-      mutate(sampleUnit = as.factor(sampleUnit)) |> 
-      sf::st_drop_geometry()
-  }
-  
-
-  merged_new_data <- valid_results |> 
-    reduce(full_join, by = "polygon_id") |> 
-    right_join(
-      y = distinct(dplyr::select(ref_data, sampleUnit)), 
-      join_by("polygon_id" == "sampleUnit")
-    ) |> 
-    ungroup()
-  
-  index_complete <- complete.cases(merged_new_data)
-
-  merged_data <- merged_new_data[index_complete, ] 
-  polygon_id <- merged_data$polygon_id |> 
-  # droplevels() |> 
-    unique()
-  
-  merged_NA_data <- merged_new_data[!index_complete, ]
-  NA_polygon_id <- merged_NA_data$polygon_id |> 
-  # droplevels() |> 
-    unique()
-  
-  merged_data <- merged_data |> 
-    select(-polygon_id)
+  merged <- .merge_covariate_results(
+    valid_results = valid_results,
+    ref_data = ref_data,
+    data_sufix = data_sufix
+  )
 
   # 5. Save data file
   
@@ -1261,27 +1331,13 @@ construct_hmsc_XData <- function(folder_name,
   
   final_path <- file.path(folder_name, paste0("XData_hmsc", data_sufix, "_", modelid,".rds"))
   
-  if (run_new) {
-    # If adding new variables, we load the old one and bind columns
-    old_XData <- readRDS(final_path)
-    
-    if(is.data.frame(old_XData)) {
-      old_XData <- old_XData
-    } else {
-      old_XData <- old_XData$XData
-    }
-    
-    final_XData <- bind_cols(old_XData, merged_data)
-  } else {
-    # If recalculating everything, the new result IS the final result
-    final_XData <- merged_data
-  }
-  
-  final_object <- list("polygon_id" = polygon_id, "NA_polygon_id" = NA_polygon_id, "XData" = final_XData)
-  saveRDS(final_object, file = final_path)
-  message("Successfully saved XData_hmsc.rds")
-  
-  return(invisible(NULL))
+  .save_hmsc_XData(
+    final_path = final_path,
+    merged_data = merged$data,
+    polygon_id = merged$polygon_id,
+    NA_polygon_id = merged$NA_polygon_id,
+    run_new = run_new
+  )
 }
 
 #-------------------------------
@@ -1376,98 +1432,4 @@ prepare_prediction_xdata <- function(stand_data, ref_vals, ref_template, hM) {
   res <- build_manual_poly_matrix(df = df_out, hM = hM)
   
   return(res)
-}
-
-#' Filter Tasks for Re-execution (Retry Damaged / Incomplete Batches)
-#'
-#' Evaluates a list of batch tasks and selects only those that either threw
-#' an error or failed to produce a valid Parquet artifact.
-#'
-#' @param tasks list. The full list of tasks created prior to foreach.
-#' @param pred_dir character. Base directory where predictions are stored.
-#' @param modelid character. Model identifier string.
-#' @param expected_string character. String identifier for expected value setting.
-#' @param sufix character. Current run scenario suffix (e.g., 'metso' or 'control').
-#' @param mode character. One of:
-#'   - "missing_output": Re-runs if target Parquet is missing or corrupted/empty. (Recommended)
-#'   - "error_log": Re-runs only if an ERROR_*.txt file exists for that task.
-#'   - "both": Re-runs if Parquet is missing OR an error log is detected.
-#' @param clean_error_logs logical. If TRUE, deletes the matching error text files
-#'   for selected retry tasks so workers start clean.
-#' @param additional_pred_dir Optional second output directory that must also contain the batch.
-#'
-#' @return A filtered sub-list of `tasks` requiring re-execution.
-filter_failed_tasks <- function(tasks,
-                                pred_dir,
-                                modelid,
-                                expected_string,
-                                sufix,
-                                mode = c("missing_output", "error_log", "both"),
-                                clean_error_logs = FALSE,
-                                additional_pred_dir = NULL) {
-  
-  mode <- match.arg(mode)
-  tasks_to_retry <- list()
-  
-  message(sprintf("[%s] Scanning %d total tasks using mode: '%s'...", 
-                  Sys.time(), length(tasks), mode))
-  
-  for (task in tasks) {
-    # Unpack partition metadata from task object
-    yr    <- task$year[1]
-    reg   <- task$regional[1]
-    tr    <- task$trees[1]
-    group <- task$group
-    b_num <- task$batch_num[1]
-    
-    # 1. Reconstruct destination Parquet path
-    part_path <- file.path(
-      pred_dir,
-      paste0("modelid=", modelid),
-      paste0("expected_type=", expected_string),
-      paste0("year=", yr),
-      paste0("reg=", reg),
-      paste0("trees=", tr),
-      paste0("scenario=", sufix)
-    )
-    parquet_target <- file.path(part_path, paste0("part_batch", b_num, ".parquet"))
-    
-    # 2. Reconstruct corresponding error file path
-    error_file_target <- file.path(
-      pred_dir, 
-      paste0("ERROR_group_", sufix, group, "_batch_", b_num, ".txt")
-    )
-    
-    # Evaluate status
-    has_valid_parquet <- file.exists(parquet_target) && (file.info(parquet_target)$size > 0)
-    if (!is.null(additional_pred_dir)) {
-      additional_target <- file.path(additional_pred_dir, paste0("modelid=", modelid),
-                                     paste0("expected_type=", expected_string), paste0("year=", yr),
-                                     paste0("reg=", reg), paste0("trees=", tr),
-                                     paste0("scenario=", sufix), paste0("part_batch", b_num, ".parquet"))
-      has_valid_parquet <- has_valid_parquet && file.exists(additional_target) && file.info(additional_target)$size > 0
-    }
-    has_error_log     <- file.exists(error_file_target)
-    
-    needs_retry <- switch(
-      mode,
-      "missing_output" = !has_valid_parquet,
-      "error_log"      = has_error_log,
-      "both"           = (!has_valid_parquet) || has_error_log
-    )
-    
-    if (needs_retry) {
-      tasks_to_retry[[length(tasks_to_retry) + 1]] <- task
-      
-      # Optional: Clean up existing error file before retrying
-      if (clean_error_logs && has_error_log) {
-        unlink(error_file_target)
-      }
-    }
-  }
-  
-  message(sprintf("[%s] Identified %d / %d tasks needing re-execution.", 
-                  Sys.time(), length(tasks_to_retry), length(tasks)))
-  
-  return(tasks_to_retry)
 }

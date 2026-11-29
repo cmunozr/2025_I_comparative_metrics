@@ -3,8 +3,6 @@
 
 This repository stores code and functions to automate the construction of Joint Species Distribution Models (J-SDM). These functions utilize Hmsc as the modelling engine. The Hmsc model provides predictions at the species-community level. This enables the spatial representation of biodiversity to analyse and evaluate biodiversity metrics’ performance and variation through environmental and spatial gradients while counting for uncertainties.
 
-Current state: in development.
-
 ## Background
 
 Biodiversity is declining rapidly, largely due to economic activities, posing significant risks to both the environment and financial sectors. Initiatives like BIOPATH are working to integrate biodiversity considerations into decision-making, which hinges on effective measurement. However, choosing the right biodiversity metrics is challenging, as there's a tension between business needs for simplicity and scientific needs for ecological complexity. The metric selected can significantly impact how biodiversity change is understood and addressed. This project aims to quantitatively compare various metrics to assess their accuracy in reflecting biodiversity states and trends under different forestry management scenarios, using birds as a focal taxon. We'll explore how well these metrics detect changes and how their sensitivity varies with sampling effort or spatial scale.
@@ -13,9 +11,9 @@ Biodiversity is declining rapidly, largely due to economic activities, posing si
 
 ### Dependencies and files
 
-Dependencies to install, choose the version depending on your operating system and version. For example, a windows 10 terminal with more than 4 gigabytes on memory RAM almost always has a 64 bit version of windows. Surf on the web in case of more information.
+This project uses both R and Python. R is used for model definition, preparation and import, diagnostics, predictions, diversity metrics, and downstream analyses. Python is used by the climate-data downloader and by the Hmsc-HPC engine for GPU model fitting. Install only the dependencies for the stages you plan to run.
 
-* [R](https://cran.r-project.org/mirrors.html) version 4.4.2 or upper
+* [R](https://cran.r-project.org/mirrors.html) version 4.5.2 (the version recorded in `renv.lock`)
 * [RStudio](https://www.rstudio.com/products/rstudio/download/#download) version 1.4 or upper
 * [Python](https://www.python.org/downloads/) version 3.10 or upper (required for GPU acceleration)
 * This repository (2025_I_comparative_metrics)
@@ -24,60 +22,22 @@ Dependencies to install, choose the version depending on your operating system a
 
 #### R Libraries
 
-Standard CRAN packages used across scripts:
+The root-level [`renv.lock`](renv.lock) records the R package versions used by the project scripts and Quarto documents, including their required dependencies. From the repository root, install `renv` if needed and restore the recorded environment:
 
-| Package | Version |
-|---|---|
-| matrixStats | 1.5.0 |
-| Hmsc | 3.3.7 |
-| tidyverse | 2.0.0 |
-| data.table | 1.17.8 |
-| terra | 1.8.86 |
-| sf | 1.0.23 |
-| maps | 3.4.3 |
-| ape | 5.8.1 |
-| taxize | 0.10.0 |
-| remotes | 2.5.0 |
-| phytools | 2.5.2 |
-| openxlsx | 4.2.8.1 |
-| tidyterra | 0.7.2 |
-| viridis | 0.6.5 |
-| lwgeom | 0.2.14 |
-| ggrepel | 0.9.6 |
-| gt | 1.1.0 |
-| exactextractr | 0.10.0 |
-| patchwork | 1.3.2 |
-| dplyr | 1.1.4 |
-| units | 1.0.0 |
-| car | 3.1.3 |
-| arrow | 23.0.0 |
-| zip | 2.3.3 |
-| geometry | 0.5.2 |
-| jsonify | 1.2.3 |
-| here | 1.0.2 |
-| FD | 1.0.12.3 |
-
-Other directly referenced R packages include `pROC`, `mop`, `fixest`, `foreach`, `doParallel`, `readxl`, `ggplot2`, and `purrr`.
-
-GitHub/Custom packages (installation required via devtools or remotes):
-
-```
-# install_github("eliotmiller/clootl")
-clootl
-# install_github("luomus/finbif")
-finbif
+```r
+install.packages("renv")
+renv::restore()
 ```
 
-#### Python Libraries
+The lockfile was created with R 4.5.2. Use that R version to restore the closest match to the recorded environment. Packages used only by optional scripts are included in the lockfile too.
 
-These are required for the hmsc-hpc engine (see code/gpu_instructions.txt for setup):
+#### Python Dependencies
 
-```
-tensorflow[and-cuda]
-tensorflow-probability
-hmsc-hpc
-cdsapi
-```
+For GPU model fitting, create the Linux virtual environment described in [code/gpu_instructions.md](code/gpu_instructions.md). The package versions and GPU details recorded for the analysis environment are in [code/gpu-environment-linux.txt](code/gpu-environment-linux.txt). This records the environment used for the analysis; it does not install or recreate that environment.
+
+The GPU Python environment is separate from the R environment; follow the Linux setup instructions to create it.
+
+The separate [climate-data downloader](code/_utilities_download_covariates_climatic.py) uses `cdsapi`. See the [CDS API setup manual](https://cds.climate.copernicus.eu/en/how-to-api).
 
 ## Documentation
 
@@ -90,6 +50,14 @@ This README provides a quick-start guide. For detailed function references (e.g.
 ## How to run
 
 The workflow is organized into sequential scripts (prefixed S01, S02, etc.) located in the `code/` directory.
+
+### Machine-specific paths
+
+Project folders such as `data/`, `models/`, and `results/` are relative to the repository. Edit the `paths` and `server` sections in [code/config_model.R](code/config_model.R) when your machine stores large covariates or GPU outputs elsewhere. The `paths$covariate_search_roots` values tell the R covariate scripts where to find downloaded raster folders; `paths$covariate_output_roots` and `paths$dem_download_dir` tell the download scripts where to write them. The `paths$execution_profiles` section sets results and temporary directories by compute host or operating system. Add or edit a profile for your host if needed. GPU Python and log directories remain under `server`.
+
+The S01 Quarto file also has a local `root.dir` setting used when running chunks interactively. Point it to your checkout if you run those chunks from another computer.
+
+The forest raster downloader currently checks free disk space with Windows `wmic`. Run that downloader on Windows or provide the raster files under one of the configured search roots.
 
 ### 1. Data Preparation & Model Definition
 * **S01_define_models_finland_route_year.qmd**:
@@ -118,8 +86,8 @@ The current workflow uses the paired model mode. In `code/config_model.R`, `mode
 * **S07_visualize_responses.R**: Plots gradient responses for specific species or community traits.
 
 ### 5. Scenario Analysis & Metric Comparison
-* **S08a_calculate_alfa.R**: Calculates an intermediate matrix for scenario predictions.
-* **S08b_predict_scenarios.R**: Generates posterior predictions using the presence-absence (PA) and abundance conditional on presence (aCp) models for specific forestry scenarios (e.g., METSO conservation vs. Business-As-Usual).
+* **S08A_calculate_alfa.R**: Calculates an intermediate matrix for scenario predictions.
+* **S08B_predict_scenarios.R**: Generates posterior predictions using the presence-absence (PA) and abundance conditional on presence (aCp) models for specific forestry scenarios (e.g., METSO conservation vs. Business-As-Usual).
 * **S09_run_diversity_metrics.R**:
   * Calculates taxonomic and functional diversity metrics on the predicted communities.
   * Uses parallel processing (batching) to handle large posterior arrays.
@@ -129,22 +97,27 @@ The current workflow uses the paired model mode. In `code/config_model.R`, `mode
 Before running the modeling scripts (S01+), you must ensure the covariate and metso data is available. 
 * **Automatic Download:** You can use the provide download scripts (see next) to get the required datasets (Metsakeskus, Luke, etc.).
 * **FBS input:** Place `Vakiolinjat_routes.geojson` and `vakiolinja1_20250626.csv` to `vakiolinja3_20250626.csv` in `data/fbs/vakiolinja/`. The FBS observations require access from the original data provider and are not redistributed here.
-* **Other inputs:** The scripts also read `data/covariates/dictionary_covariates.csv`, `data/utm35_zones/TM35_karttalehtijako.gpkg`, and METSO files in `data/metso/` (including `treatment_control_standid.csv` and `raw2/matched_units.parquet`).
-* **Traits and processed data:** `S09` reads `data/traits/TrData_complete.rds`; other model and prediction inputs are generated or provided locally.
+* **Other inputs:**
+  * Covariate dictionary and mapping workbook (included in the repository).
+  * METSO files in `data/metso/`, including `treatment_control_standid.csv` and `raw2/matched_units.parquet`.
+  * `data/utm35_zones/TM35_karttalehtijako.gpkg` (not included): download the [TM35 map-sheet division](https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/map-sheet-division) from the National Land Survey of Finland. 2025-08-01 ([CC BY 4.0](https://www.maanmittauslaitos.fi/en/opendata-licence-cc40)).
+* **Traits and processed data:** S01 reads AVONET's `AVONET2_eBird.xlsx` from `data/traits/AVONET/TraitData/` and creates `data/traits/TrData_complete.rds`, which S09 reads. Download the workbook from [OpenTraits](https://opentraits.org/datasets/avonet). Other model and prediction inputs are generated or provided locally.
 * **Note:** Ensure you have sufficient disk space as defined in the source files.
 
 ### Structure of folders
 
-The following is the expected local folder structure. Only `code/`, `experiments_log/`, and the repository files are included in GitHub; other files must be provided or generated locally.
+The following is the expected folder structure. The covariate dictionary and mapping workbook are included in the repository; other data files must be obtained or generated locally.
 
 ```text
 2025_I_comparative_metrics/
 |-- code/                              # Included in this repository
+|   |-- config_model.R                 # Central settings for the selected model run
+|   |-- gpu_instructions.md            # GPU/HPC setup instructions
 |-- data/
 |   |-- covariates/
 |   |   |-- pre_processed/             # Generated by Phase A scripts
-|   |   |-- mapping_covariate_functions.xlsx  # Available upon request
-|   |   `-- dictionary_covariates.csv  # Available upon request
+|   |   |-- mapping_covariate_functions.xlsx  # Included in the repository
+|   |   `-- dictionary_covariates.csv  # Included in the repository
 |   |-- fbs/
 |   |   `-- vakiolinja/
 |   |       |-- Vakiolinjat_routes.geojson
@@ -164,12 +137,20 @@ The following is the expected local folder structure. Only `code/`, `experiments
 |-- experiments_log/                   # Included in this repository
 |-- models/                            # Model objects and posterior samples
 |-- results/                           # Analysis outputs
+|-- .Rprofile                          # Activates the renv project
+|-- 2025_I_comparative_metrics.Rproj   # RStudio project file
 |-- .gitignore
-|-- License.md
+|-- LICENSE
+|-- .zenodo.json                       # Metadata used when creating a Zenodo release
+|-- renv/                              # renv project setup
+|   |-- .gitignore
+|   |-- activate.R
+|   `-- settings.json
+|-- renv.lock                          # Recorded R package environment
 `-- README.md
 ```
 
-**Data access:** Finnish Bird Survey (FBS) transect records and raw pair counts are restricted and are not redistributed in this repository. They may be requested for research purposes through the FinBIF data request portal or from the Luomus bird monitoring team (aleksi.lehikoinen@helsinki.fi). The covariate mapping and dictionary files are available upon request. AVONET trait data (Tobias et al., 2022) can be found at [OpenTraits](https://opentraits.org/datasets/avonet).
+**Data access:** Finnish Bird Survey (FBS) transect records and raw pair counts are restricted and are not redistributed in this repository. They may be requested for research purposes through the FinBIF data request portal or from the Luomus bird monitoring team (aleksi.lehikoinen@helsinki.fi). The covariate dictionary and mapping workbook are included in the repository. AVONET trait data (Tobias et al., 2022) can be found at [OpenTraits](https://opentraits.org/datasets/avonet).
 
 ## Utilities and Project Architecture
 
@@ -181,7 +162,10 @@ These files contain core mathematical functions, model definitions, and predicti
 
 * `_utilities_diversity_metrics_functions.R` (Calculates MSA, Rao's Q, etc.)
 * `_utilities_hmsc_gpu.R` (HPC/GPU configurations)
-* `_utilities_transform_covariates.R`
+* `_utilities_transform_covariates.R` (Covariate processing and Hmsc XData construction)
+* `_utilities_prediction_retry.R`: provides `filter_failed_tasks()`, which `S08B_predict_scenarios.R` uses to select prediction batches whose Parquet output is missing or empty, or whose error log indicates that a retry is needed. The workflow script sources this utility; do not run it directly.
+
+`config_model.R` is the central control point for model selection, run settings, and machine-specific paths. The numbered scripts act as workflow drivers; shared utility functions are sourced by the relevant drivers. GPU-specific paths are grouped in the `server` section of this configuration.
 
 ### 2. Data Preparation Tools (Run-Once)
 These are standalone scripts used to fetch raw data, construct specific datasets (e.g., the "Metso" conservation areas), or prepare inputs for later analysis. Run them when their inputs need to be created or updated; some can overwrite existing files.
@@ -189,7 +173,7 @@ These are standalone scripts used to fetch raw data, construct specific datasets
 #### Phase A: Initial Setup (Run before S01)
 * **Covariate Acquisition:**
     * `_utilities_download_covariates.R`: Downloads the forest and other spatial covariate datasets used for extraction.
-    * `_utilities_download_covariates_climatic.py`: Downloads the Nordic climate data used for the climatic covariates.
+    * `_utilities_download_covariates_climatic.py`: Downloads the Nordic climate data used for the climatic covariates. Set the destination to a folder under one of the configured covariate search roots, for example: `python code/_utilities_download_covariates_climatic.py --output-dir "D:/nordic_climate"`.
     * `_utilities_download_metsakeskus.R`: Downloads Metsäkeskus forest stand datasets.
 * **Covariate Pre-processing:**
     * `_utilities_preprocess_climatic_covariates.R`: Prepares the downloaded climate data for covariate extraction.
@@ -225,6 +209,18 @@ These scripts prepare materials for the manuscript. Run each script after its ow
 * `_utilities_paper_figs.R`: Creates publication figures for model variance partitioning, Beta estimates, biodiversity metric consistency, and W1 marginal estimates. It uses outputs from S05/S06, S10a, and the metric-consistency analysis.
 * `_utilities_paper_supplements.R`: Creates `results/supplementary/Supplementary_Tables.xlsx` with species-level survey summaries and model-performance results. It needs the S05b metric table, fitted models, species information, and METSO holdout partitions.
 
+## Software references
+
+* Laliberté, E., Legendre, P., & Shipley, B. (2014). *FD: Measuring Functional Diversity from Multiple Traits, and Other Tools for Functional Ecology*. R package, version 1.0-12.3. [Package citation](https://mirror.linux.ncsu.edu/cran/web/packages/FD/citation.html).
+* Dray, S., & Dufour, A.-B. (2007). The ade4 package: implementing the duality diagram for ecologists. *Journal of Statistical Software, 22*(4), 1–20. [https://doi.org/10.18637/jss.v022.i04](https://doi.org/10.18637/jss.v022.i04).
+* Tikhonov, G., et al. (2020). Joint species distribution modelling with the R-package Hmsc. *Methods in Ecology and Evolution, 11*, 442–447. [https://doi.org/10.1111/2041-210X.13345](https://doi.org/10.1111/2041-210X.13345).
+
+The package versions used are recorded in [`renv.lock`](renv.lock).
+
+* Kangas, J., & Wunder, S. (2026). *Voluntary national conservation payments retain biodiversity-relevant forest structure* [preprint]. [Research Square](https://doi.org/10.21203/rs.3.rs-10814387/v1).
+
+* Ovaskainen, O., Winter, S., Tikhonov, G., et al. (2026). A digital twin for real-time biodiversity forecasting with citizen science data. *Nature Ecology & Evolution, 10*, 481–495. [https://doi.org/10.1038/s41559-025-02966-3](https://doi.org/10.1038/s41559-025-02966-3).
+
 ## Authors and contact
 
 ## Main developers
@@ -245,4 +241,8 @@ This work has been carried out with support from the [Mistra BIOPATH project](ht
 
 ## License
 
-This project is licensed under the MIT License - see the [License.md](LICENSE.md) file for details
+This project is licensed under the MIT License - see [LICENSE](LICENSE) for details.
+
+## Software citation and release
+
+The repository includes [Zenodo metadata](.zenodo.json) to prepare a software record.

@@ -1,0 +1,63 @@
+﻿set;file_name;theme;var_shultz;binary;to_download;downloaded;processed
+luke;maaluokka_;Land class (1-3);;;;;
+luke;fra_luokka_;Land class based on FAO FRA (1-4);;;;;
+luke;paatyyppi_;Site main class (1-4);;;;;
+luke;kasvupaikka_;Site fertility class (1-10);;;;;
+luke;keskilapimitta_;Stand mean diameter (cm);average_stand_diameter;0;1;1;1
+luke;keskipituus_;Stand mean height (dm);average_stand_length;0;1;1;1
+luke;ika_;Stand age (year);stand_age;0;1;1;1
+luke;ppa_;Stand basal area (m²/ha);stand_basal_area;0;1;1;1
+luke;latvuspeitto_;Canopy cover (%);canopy_cover_whole_stand;0;1;1;1
+luke;lehtip_latvuspeitto_;Canopy cover of broad-leaved trees (%);canopy_cover_broadleaves;0;1;1;1
+luke;tilavuus_;Volume, the growing stock (m³/ha);volume_total_wood;0;1;1;1
+luke;manty_;Volume, pine (m³/ha);volume_pine;0;1;1;1
+luke;mantytukki_;Volume, pine saw timber (m³/ha);;;;;
+luke;mantykuitu_;Volume, pine pulpwood (m³/ha);;;;;
+luke;kuusi_;Volume, spruce (m³/ha);volume_spruce;0;1;1;1
+luke;kuusitukki_;Volume, spruce saw timber (m³/ha);;;;;
+luke;kuusikuitu_;Volume, spruce pulpwood (m³/ha);;;;;
+luke;koivu_;Volume, birch (m³/ha);volume_birch;0;1;1;1
+luke;koivutukki_;Volume, birch saw timber (m³/ha);;;;;
+luke;koivukuitu_;Volume, birch pulpwood (m³/ha);;;;;
+luke;muulp_;Volume, other broad-leaved trees (m³/ha);volume_broadleaves;0;1;1;1
+luke;muulptukki_;Volume, other broad-leaved trees saw timber (m³/ha);;;;;
+luke;muulpkuitu_;Volume, other broad-leaved trees pulpwood (m³/ha);;;;;
+luke;bm_manty_runkokuori_;Biomass, pine, stem and bark (10 kg/ha);;;;;
+luke;bm_manty_neulaset_;Biomass, pine, foliage (10 kg/ha);;;;;
+luke;bm_manty_elavatoksat_;Biomass, pine, living branches (10 kg/ha);;;;;
+luke;bm_manty_kanto_;Biomass, pine, stump (10 kg/ha);;;;;
+luke;bm_manty_juuret_;Biomass, pine, roots, d > 1 cm (10 kg/ha);;;;;
+luke;bm_manty_kuolleetoksat_;Biomass, pine, dead branches (10 kg/ha);;;;;
+luke;bm_manty_latva_;Biomass, pine, stem residual (10 kg/ha);;;;;
+luke;bm_kuusi_runkokuori_;Biomass, spruce, stem and bark (10 kg/ha);;;;;
+luke;bm_kuusi_neulaset_;Biomass, spruce, foliage (10 kg/ha);;;;;
+luke;bm_kuusi_elavatoksat_;Biomass, spruce, living branches (10 kg/ha);;;;;
+luke;bm_kuusi_kanto_;Biomass, spruce, stump (10 kg/ha);;;;;
+luke;bm_kuusi_juuret_;Biomass, spruce, roots, d > 1 cm (10 kg/ha);;;;;
+luke;bm_kuusi_kuolleetoksat_;Biomass, spruce, dead branches (10 kg/ha);;;;;
+luke;bm_kuusi_latva_;Biomass, spruce, stem residual (10 kg/ha);;;;;
+luke;bm_lehtip_runkokuori_;Biomass, broad-leaved trees, stem and bark (10 kg/ha);;;;;
+luke;bm_lehtip_neulaset_;Biomass, broad-leaved trees, foliage (10 kg/ha);;;;;
+luke;bm_lehtip_elavatoksat_;Biomass, broad-leaved trees, living branches (10 kg/ha);;;;;
+luke;bm_lehtip_kanto_;Biomass, broad-leaved trees, stump (10 kg/ha);;;;;
+luke;bm_lehtip_juuret_;Biomass, broad-leaved trees, roots, d > 1 cm (10 kg/ha);;;;;
+luke;bm_lehtip_kuolleetoksat_;Biomass, broad-leaved trees, dead branches (10 kg/ha);;;;;
+luke;bm_lehtip_latva_;Biomass, broad-leaved trees, stem residual (10 kg/ha);;;;;
+luke;mista_;Data source index, MSNFI;;;;;
+latvus;latvus_2009;latvus_2009;latvus_2009;0;1;1;1
+latvus;latvus_2011;latvus_2011;latvus_2011;0;1;1;1
+latvus;latvus_2013;latvus_2013;latvus_2013;0;1;1;1
+latvus;latvus_2015;latvus_2015;latvus_2015;0;1;1;1
+latvus;latvus_2017;latvus_2017;latvus_2017;0;1;1;1
+latvus;latvus_2019;latvus_2019;latvus_2019;0;1;1;1
+latvus;latvus_2021;latvus_2021;latvus_2021;0;1;1;1
+tree_high_eu;Tree_extent;tree_extent;tree_extent;1;1;1;1
+tree_high_eu;Tree_height;tree_height;tree_height;0;1;1;1
+tree_high_eu;Tree_removal;tree_remove;tree_remove;1;1;1;1
+tree_high_eu;tree_remove_latest_date;tree_remove_latest_date;tree_remove_latest_date;0;1;1;1
+elevation;Elevation;elevation;elevation;0;1;1;1
+clim;RR_sum;rr_sum;rr_sum;0;1;1;1
+clim;RR_CV;rr_cv;rr_cv;0;1;1;1
+clim;TN_mean;tn_mean;tn_mean;0;1;1;1
+clim;TX_mean;tx_mean;tx_mean;0;1;1;1
+clim;TG_mean;tg_mean;tg_mean;0;1;1;1

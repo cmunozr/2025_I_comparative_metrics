@@ -6,16 +6,20 @@ Establish what server you will use and how many GPUs are available to work with,
 ## 0.1 Environment Preparation & Driver Fixes
 *(Note: If the lab updates the host Ubuntu version, delete and completely recreate this virtual environment).*
 
+Create the virtual environment on the Linux GPU server. Its absolute path must match `run_config$server$python_env` in `code/config_model.R`. The R preparation script writes that value into each generated `_run_gpu_*.sh` script, which sources `$PYTHON_ENV/bin/activate` before running Python. Set `run_config$server$nohup_dir` to a writable server directory for the run logs as well.
+
 #### A. Initialize and upgrade virtual environment
 ```bash
+cd ~/Documents
 python -m venv hmsc-venv
 source hmsc-venv/bin/activate
+python --version
 python -m pip install --upgrade pip
 ```
 
 #### B. Install Hmsc-HPC framework and requirements
 ```bash
-python -m pip install git+https://github.com/hmsc-r/hmsc-hpc.git@main
+python -m pip install git+https://github.com/hmsc-r/hmsc-hpc.git@2ba65f2490ca9fb5868332123dcd9f57ce63a124
 python -m pip install tensorflow-probability==0.24.0
 ```
 
@@ -71,10 +75,30 @@ python -c "import hmsc; print('Hmsc installed successfully.')"
 pip show hmsc
 ```
 
+#### G. Record the GPU environment
+
+On the GPU server used for the analysis, activate the virtual environment and run:
+
+```bash
+{
+  date -Is
+  uname -a
+  python --version
+  python -m pip freeze --all
+  nvidia-smi
+} > gpu-environment-linux.txt 2>&1
+```
+
+Developer: copy `gpu-environment-linux.txt` into the repository and commit it. It records the Python packages, Hmsc-HPC revision, and GPU host details used for the analysis.
+
+Maintainer: Update it if you change the environment.
+
+Reviewer: use it as a reference when setting up their own GPU environment.
+
 ## 1. Local Initialization
 
-Initiate the RDS and create the GPU call shell scripts locally by running the R preparation script:
-`S02_fit_models_gpu.R`
+Prepare the model RDS files and generate the GPU shell scripts locally by running:
+`code/S02a_fit_models_gpu.R`
 
 ## 2. Server Data Transfer
 
@@ -82,21 +106,23 @@ Using FileZilla, copy the folder containing the generated model scripts and `.rd
 
 ## 3. Make them executable in linux
 
-Move to your target directory on the server and make the execution scripts executable:
+Move to the directory where you copied the scripts and make them executable:
 ```bash
-chmod +x ~/Documents/*_run_gpu_*.sh
-# Example: chmod +x ~/Documents/fbs_M003_run_gpu_*.sh
+cd ~/Documents  # Change this to the directory where you copied the scripts.
+chmod +x ./*_run_gpu_*.sh
+# Example: chmod +x ./fbs_M003_run_gpu_*.sh
 ```
 
 ## 4. Run 
 
-Run the python command using something like:
+From the directory containing the scripts, run:
 
 ```bash
-nohup /home/avesta/munozcs/Documents/*_run_gpu_0.sh & nohup /home/avesta/munozcs/Documents/*_run_gpu_1.sh &
+nohup ./*_run_gpu_0.sh &
+nohup ./*_run_gpu_1.sh &
 ```
 
 ## 5. Wait
 
-Wait until finishing, revise nohup_chains log. transfer to local pc. Import the chains to the Hmsc model used, using:
-`S02B_import_computed_posterior_gpu.R`
+Wait until the runs finish, review the `nohup_chains` logs, and transfer the results to the local computer. Import the chains into the Hmsc model using:
+`code/S02b_fit_models_gpu_import_posterior.R`
