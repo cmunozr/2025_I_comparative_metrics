@@ -1,6 +1,6 @@
 #' DESCRIPTION:
-#' S09: Calculates site-level biodiversity metrics and performs fixed-effect
-#' regression (fixest::feols) across METSO stands and matched BAU/control groups.
+#' S09: Calculates site-level biodiversity metrics and summarizes differences
+#' between METSO stands and matched BAU/control groups.
 #' 
 #' METHODOLOGY:
 #' - Modes: Posterior mean ("mean"), n draws ("draws"), or all draws ("all").
@@ -10,7 +10,7 @@
 #'     against in-domain BAU controls (mop_strict_extrap == 0).
 #' - Aggregation: Averages pairwise comparisons against group controls in-memory.
 #' - Parallelism: Distributes METSO stand chunks per group across CPU cores.
-#' - Statistical Modeling: Evaluates treatment elasticity via fixed-effects OLS.
+#' - Summarizes biodiversity metric differences between METSO stands and matched BAU controls.
 #' 
 #' INPUTS:
 #' - Model Metadata: models/unfitted_RData/unfitted_[model_id].RData
@@ -21,8 +21,8 @@
 #' 
 #' OUTPUTS:
 #' - Group Parquet files: 
-#'   - results/metrics/[expected_type]/metrics_group_[N].parquet (full)
-#'   - results/metrics_indomain_both/[expected_type]/metrics_group_[N].parquet (indomain_both)
+#'   - results/metrics/[expected_type]/[run_mode]/metrics_group_[N].parquet (full)
+#'   - results/metrics_indomain_both/[expected_type]/[run_mode]/metrics_group_[N].parquet (indomain_both)
 
 library(tidyverse)
 library(Hmsc)
@@ -45,8 +45,8 @@ n_draws  <- 100
 seed     <- 11072024
 set.seed(seed)
 
-# Comparison mode: "full" or "indomain_both" (The former for W0-W3 and the latter for W4 restricted pool)
-comparison_mode <- "full"
+# Run both comparison modes; in-domain processing requires the MOP diagnostics mask.
+comparison_modes <- c("full", "indomain_both")
 
 # Prevent running legacy 'mean' mode for production
 if (run_mode == "mean") {
@@ -73,21 +73,6 @@ if (os == "Windows") {
 
 execution_paths <- get_execution_paths(run_config)
 wr_dir <- execution_paths$metric_results_dir
-
-# Resolve directory destination based on comparison mode
-metrics_subfolder <- if (comparison_mode == "indomain_both") {
-  "metrics_indomain_both"
-} else {
-  "metrics"
-}
-
-output_dir <- if (test) {
-  file.path(wr_dir, metrics_subfolder, "test", expected_string, run_mode)
-} else {
-  file.path(wr_dir, metrics_subfolder, expected_string, run_mode)
-}
-if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE)
-
 
 # 1. Load Species and Traits
 fitted_pa_path <- file.path("models", selected_models$PA, paste0("fitted_", selected_models$PA, ".rds"))
@@ -148,7 +133,24 @@ divmax <- ade4::divcmax(as.dist(TrData_processed$x.dist))$value
 # 2. Prepare Match and Arrow Connection
 matches_metso <- readRDS(file.path(wr_dir, "matched_pairs_groups_metso.rds"))
 matches_control <- readRDS(file.path(wr_dir, "matched_pairs_groups_control.rds"))
-groups_df <- bind_rows(matches_metso, matches_control)
+groups_all <- bind_rows(matches_metso, matches_control)
+
+for (comparison_mode in comparison_modes) {
+  cat(sprintf("\n--- Processing comparison mode: %s ---\n", comparison_mode))
+  groups_df <- groups_all
+
+  metrics_subfolder <- if (comparison_mode == "indomain_both") {
+    "metrics_indomain_both"
+  } else {
+    "metrics"
+  }
+
+  output_dir <- if (test) {
+    file.path(wr_dir, metrics_subfolder, "test", expected_string, run_mode)
+  } else {
+    file.path(wr_dir, metrics_subfolder, expected_string, run_mode)
+  }
+  if (!dir.exists(output_dir)) dir.create(output_dir, recursive = TRUE)
 
 # Filter stands and evaluate group eligibility according to comparison_mode
 if (comparison_mode == "indomain_both") {
@@ -469,6 +471,7 @@ for (g_id in common_groups) {
   rm(group_preds, group_pa, group_preds_dt, group_pa_dt, stands_manifest, stand_items, precomputed_results, 
      metso_precomputed, control_precomputed, results, results_dt)
   gc()
+}
 }
 
 message("    End time: ", Sys.time())
