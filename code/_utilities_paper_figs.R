@@ -21,7 +21,7 @@
 #' - Species information: models/diagnostic_models_df.csv
 #' - Covariate labels: data/covariates/mapping_covariate_functions.xlsx
 #' - Metric consistency summary: results/consistency/q2_rank_summary.csv
-#' - S10a national and regional draws: results/causal_analysis/all_schemes_*_draws.csv
+#' - S10a national and regional draws: results/difference_analysis/all_schemes_*_draws.csv
 #' - Regional boundaries: data/ELY/ELY_Regions.shp
 #' - Survey routes: data/fbs/vakiolinja/Vakiolinjat_routes.geojson
 #' - Model route IDs: models/unfitted_RData/unfitted_[selected PA model ID].RData
@@ -35,8 +35,8 @@
 #' - models/hurdle_summary_figures/figure_beta_estimates_hurdle.png
 #' - results/consistency/figure_q2_metric_consistency.pdf
 #' - results/consistency/figure_q2_metric_consistency.png
-#' - results/causal_analysis/figure_q1_w1_draws.pdf 
-#' - results/causal_analysis/figure_q1_w1_draws.png
+#' - results/difference_analysis/figure_q1_w1_draws.pdf 
+#' - results/difference_analysis/figure_q1_w1_draws.png
 #' - results/figure_study_regions.pdf and .png
 #' - results/figure_study_area.pdf and .png
 
@@ -526,11 +526,11 @@ ggsave(
 # 4. National and Regional W1 Estimates Across Posterior Draws
 # -------------------------------------------------------------------------
 
-causal_dir <- file.path("results", "causal_analysis")
-national_draws <- read.csv(file.path(causal_dir, "all_schemes_national_draws.csv")) |>
+difference_dir <- file.path("results", "difference_analysis")
+national_draws <- read.csv(file.path(difference_dir, "all_schemes_national_draws.csv")) |>
   filter(scheme_code == "W1") |>
   transmute(metric, posterior, estimate, panel = "National")
-regional_draws <- read.csv(file.path(causal_dir, "all_schemes_regional_draws.csv")) |>
+regional_draws <- read.csv(file.path(difference_dir, "all_schemes_regional_draws.csv")) |>
   filter(scheme_code == "W1") |>
   transmute(metric, posterior, estimate = marginal_mean, panel = paste("Region", reg))
 
@@ -594,9 +594,9 @@ q1_panels <- lapply(panel_order, function(panel_name) {
 
 fig_q1_w1 <- wrap_plots(q1_panels, ncol = 2, guides = "collect") &
   theme(legend.position = "bottom")
-ggsave(file.path(causal_dir, "figure_q1_w1_draws.pdf"), fig_q1_w1,
+ggsave(file.path(difference_dir, "figure_q1_w1_draws.pdf"), fig_q1_w1,
        width = 190, height = 220, units = "mm", device = cairo_pdf)
-ggsave(file.path(causal_dir, "figure_q1_w1_draws.png"), fig_q1_w1,
+ggsave(file.path(difference_dir, "figure_q1_w1_draws.png"), fig_q1_w1,
        width = 190, height = 220, units = "mm", dpi = 500)
 
 # -------------------------------------------------------------------------

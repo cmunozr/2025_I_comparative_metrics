@@ -1,5 +1,5 @@
 #' DESCRIPTION:
-#' S10a: Evaluation of METSO conservation impact across biodiversity metrics
+#' S10a: Comparison of biodiversity metric values between matched METSO and BAU groups
 #' using fixed-effect Ordinary Least Squares (fixest::feols) across W0-W3 weighting schemes.
 #' 
 #' METHODOLOGY:
@@ -26,13 +26,13 @@
 #' 
 #' OUTPUTS:
 #' - Summary Tables and Draws in:
-#'   - results/causal_analysis/unweight/
-#'   - results/causal_analysis/variance/
-#'   - results/causal_analysis/domain_variance/
-#'   - results/causal_analysis/indomain_variance/
+#'   - results/difference_analysis/unweight/
+#'   - results/difference_analysis/variance/
+#'   - results/difference_analysis/domain_variance/
+#'   - results/difference_analysis/indomain_variance/
 #' - Exclusion and Sensitivity Logs:
-#'   - results/causal_analysis/weight_exclusion_log.csv
-#'   - results/causal_analysis/weight_sensitivity_diagnostics.csv
+#'   - results/difference_analysis/weight_exclusion_log.csv
+#'   - results/difference_analysis/weight_sensitivity_diagnostics.csv
 
 library(tidyverse)
 library(arrow)
@@ -68,8 +68,8 @@ draws_dir_indomain <- if (test) {
   file.path(wr_dir, "metrics_indomain_both", expected_string, "draws")
 }
 
-out_causal_base <- file.path(wr_dir, "causal_analysis")
-dir.create(out_causal_base, recursive = TRUE, showWarnings = FALSE)
+out_difference_base <- file.path(wr_dir, "difference_analysis")
+dir.create(out_difference_base, recursive = TRUE, showWarnings = FALSE)
 
 
 # --- 2. Load groups Metadata & MOP Continuous Diagnostics ---
@@ -222,7 +222,7 @@ exclusions_indomain <- dt_indomain |>
   )
 
 exclusion_log <- bind_rows(exclusions_full, exclusions_indomain)
-write_csv(exclusion_log, file.path(out_causal_base, "weight_exclusion_log.csv"))
+write_csv(exclusion_log, file.path(out_difference_base, "weight_exclusion_log.csv"))
 
 # Retain strictly finite, valid records for estimation
 dt_full_clean <- dt_full |>
@@ -341,8 +341,8 @@ draw_ids <- sort(unique(dt_full$posterior))
 for (ws in weight_schemes) {
   message("Evaluating Weighting Scheme: ", ws)
   # ws <- "variance"
-  out_causal_dir <- file.path(out_causal_base, ws)
-  dir.create(out_causal_dir, recursive = TRUE, showWarnings = FALSE)
+  out_difference_dir <- file.path(out_difference_base, ws)
+  dir.create(out_difference_dir, recursive = TRUE, showWarnings = FALSE)
   
   # Select input dataset, grids, and weights according to scheme
   if (ws == "indomain_variance") {
@@ -477,10 +477,10 @@ for (ws in weight_schemes) {
       .groups = "drop"
     )
   
-  write_csv(draws_dt_all, file.path(out_causal_dir, "q1_draws_all_estimates.csv"))
-  write_csv(q1_robustness, file.path(out_causal_dir, "q1_draws_robustness.csv"))
-  write_csv(regional_dt_all, file.path(out_causal_dir, "q1_draws_regional_estimates.csv"))
-  write_csv(regional_summary, file.path(out_causal_dir, "q1_draws_regional_summary.csv"))
+  write_csv(draws_dt_all, file.path(out_difference_dir, "q1_draws_all_estimates.csv"))
+  write_csv(q1_robustness, file.path(out_difference_dir, "q1_draws_robustness.csv"))
+  write_csv(regional_dt_all, file.path(out_difference_dir, "q1_draws_regional_estimates.csv"))
+  write_csv(regional_summary, file.path(out_difference_dir, "q1_draws_regional_summary.csv"))
   
   message("Completed weighting scheme: ", ws)
 }
@@ -514,7 +514,7 @@ weight_sensitivity_summary <- weight_variation_by_draw |>
 
 write_csv(
   weight_sensitivity_summary,
-  file.path(out_causal_base, "weight_sensitivity_diagnostics.csv")
+  file.path(out_difference_base, "weight_sensitivity_diagnostics.csv")
 )
 
 # --- 8. Consolidate Outputs Across Weighting Schemes ---
@@ -530,7 +530,7 @@ all_draws_national <- map2_dfr(
   scheme_mapping$weighting_scheme,
   scheme_mapping$scheme_code,
   function(ws, code) {
-    file_path <- file.path(out_causal_base, ws, "q1_draws_all_estimates.csv")
+    file_path <- file.path(out_difference_base, ws, "q1_draws_all_estimates.csv")
     read_csv(file_path, show_col_types = FALSE) |>
       mutate(
         weighting_scheme = ws,
@@ -539,7 +539,7 @@ all_draws_national <- map2_dfr(
       )
   }
 )
-draws_national_out <- file.path(out_causal_base, "all_schemes_national_draws.csv")
+draws_national_out <- file.path(out_difference_base, "all_schemes_national_draws.csv")
 write_csv(all_draws_national, draws_national_out)
 
 # 2. Consolidate national robustness summaries (q1_draws_robustness.csv)
@@ -547,7 +547,7 @@ all_robustness <- map2_dfr(
   scheme_mapping$weighting_scheme,
   scheme_mapping$scheme_code,
   function(ws, code) {
-    file_path <- file.path(out_causal_base, ws, "q1_draws_robustness.csv")
+    file_path <- file.path(out_difference_base, ws, "q1_draws_robustness.csv")
     read_csv(file_path, show_col_types = FALSE) |>
       mutate(
         weighting_scheme = ws,
@@ -556,7 +556,7 @@ all_robustness <- map2_dfr(
       )
   }
 )
-robustness_out <- file.path(out_causal_base, "all_schemes_national_robustness_summary.csv")
+robustness_out <- file.path(out_difference_base, "all_schemes_national_robustness_summary.csv")
 write_csv(all_robustness, robustness_out)
 
 # 3. Consolidate draw-level regional estimates (q1_draws_regional_estimates.csv)
@@ -564,7 +564,7 @@ all_draws_regional <- map2_dfr(
   scheme_mapping$weighting_scheme,
   scheme_mapping$scheme_code,
   function(ws, code) {
-    file_path <- file.path(out_causal_base, ws, "q1_draws_regional_estimates.csv")
+    file_path <- file.path(out_difference_base, ws, "q1_draws_regional_estimates.csv")
     read_csv(file_path, show_col_types = FALSE) |>
       mutate(
         weighting_scheme = ws,
@@ -573,7 +573,7 @@ all_draws_regional <- map2_dfr(
       )
   }
 )
-draws_regional_out <- file.path(out_causal_base, "all_schemes_regional_draws.csv")
+draws_regional_out <- file.path(out_difference_base, "all_schemes_regional_draws.csv")
 write_csv(all_draws_regional, draws_regional_out)
 
 # 4. Consolidate regional summaries (q1_draws_regional_summary.csv)
@@ -581,7 +581,7 @@ all_regional <- map2_dfr(
   scheme_mapping$weighting_scheme,
   scheme_mapping$scheme_code,
   function(ws, code) {
-    file_path <- file.path(out_causal_base, ws, "q1_draws_regional_summary.csv")
+    file_path <- file.path(out_difference_base, ws, "q1_draws_regional_summary.csv")
     read_csv(file_path, show_col_types = FALSE) |>
       mutate(
         weighting_scheme = ws,
@@ -590,5 +590,5 @@ all_regional <- map2_dfr(
       )
   }
 )
-regional_out <- file.path(out_causal_base, "all_schemes_regional_summary.csv")
+regional_out <- file.path(out_difference_base, "all_schemes_regional_summary.csv")
 write_csv(all_regional, regional_out)
