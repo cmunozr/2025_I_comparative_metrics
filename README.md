@@ -3,8 +3,6 @@
 
 This repository stores code and functions to automate the construction of Joint Species Distribution Models (J-SDM). These functions utilize Hmsc as the modelling engine. The Hmsc model provides predictions at the species-community level. This enables the spatial representation of biodiversity to analyse and evaluate biodiversity metrics’ performance and variation through environmental and spatial gradients while counting for uncertainties.
 
-Current state: in development.
-
 ## Background
 
 Biodiversity is declining rapidly, largely due to economic activities, posing significant risks to both the environment and financial sectors. Initiatives like BIOPATH are working to integrate biodiversity considerations into decision-making, which hinges on effective measurement. However, choosing the right biodiversity metrics is challenging, as there's a tension between business needs for simplicity and scientific needs for ecological complexity. The metric selected can significantly impact how biodiversity change is understood and addressed. This project aims to quantitatively compare various metrics to assess their accuracy in reflecting biodiversity states and trends under different forestry management scenarios, using birds as a focal taxon. We'll explore how well these metrics detect changes and how their sensitivity varies with sampling effort or spatial scale.
@@ -103,7 +101,7 @@ Before running the modeling scripts (S01+), you must ensure the covariate and me
   * Covariate dictionary and mapping workbook (included in the repository).
   * METSO files in `data/metso/`, including `treatment_control_standid.csv` and `raw2/matched_units.parquet`.
   * `data/utm35_zones/TM35_karttalehtijako.gpkg` (not included): download the [TM35 map-sheet division](https://www.maanmittauslaitos.fi/en/maps-and-spatial-data/datasets-and-interfaces/product-descriptions/map-sheet-division) from the National Land Survey of Finland. 2025-08-01 ([CC BY 4.0](https://www.maanmittauslaitos.fi/en/opendata-licence-cc40)).
-* **Traits and processed data:** `S09` reads `data/traits/TrData_complete.rds`; other model and prediction inputs are generated or provided locally.
+* **Traits and processed data:** S01 reads AVONET's `AVONET2_eBird.xlsx` from `data/traits/AVONET/TraitData/` and creates `data/traits/TrData_complete.rds`, which S09 reads. Download the workbook from [OpenTraits](https://opentraits.org/datasets/avonet). Other model and prediction inputs are generated or provided locally.
 * **Note:** Ensure you have sufficient disk space as defined in the source files.
 
 ### Structure of folders
@@ -139,9 +137,16 @@ The following is the expected folder structure. The covariate dictionary and map
 |-- experiments_log/                   # Included in this repository
 |-- models/                            # Model objects and posterior samples
 |-- results/                           # Analysis outputs
+|-- .Rprofile                          # Activates the renv project
+|-- 2025_I_comparative_metrics.Rproj   # RStudio project file
 |-- .gitignore
 |-- LICENSE
 |-- .zenodo.json                       # Metadata used when creating a Zenodo release
+|-- renv/                              # renv project setup
+|   |-- .gitignore
+|   |-- activate.R
+|   `-- settings.json
+|-- renv.lock                          # Recorded R package environment
 `-- README.md
 ```
 
