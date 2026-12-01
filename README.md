@@ -1,5 +1,5 @@
 
-# Comparative Evaluation of Biodiversity Metrics for reporting Business Biodiversity Impact – an Assessment on Finnish Forest Birds 
+# A model-based approach for multiple-metric biodiversity impact assessment: Has voluntary conservation improved Finnish forest bird biodiversity? 
 
 This repository stores code and functions to automate the construction of Joint Species Distribution Models (J-SDM). These functions utilize Hmsc as the modelling engine. The Hmsc model provides predictions at the species-community level. This enables the spatial representation of biodiversity to analyse and evaluate biodiversity metrics’ performance and variation through environmental and spatial gradients while counting for uncertainties.
 

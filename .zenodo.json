@@ -1,6 +1,6 @@
 {
   "upload_type": "software",
-  "title": "Comparative Evaluation of Biodiversity Metrics for Reporting Business Biodiversity Impact: An Assessment on Finnish Forest Birds",
+  "title": "A model-based approach for multiple-metric biodiversity impact assessment: Has voluntary conservation improved Finnish forest bird biodiversity?",
   "version": "1.0.0",
   "description": "Code release accompanying the manuscript submitted to Ecological Indicators. Code and functions for constructing Joint Species Distribution Models with Hmsc and comparing biodiversity metrics across environmental and forestry management scenarios using Finnish forest birds.",
   "creators": [
