@@ -246,4 +246,4 @@ This project is licensed under the MIT License - see [LICENSE](LICENSE) for deta
 
 ## Software citation and release
 
-The repository includes [Zenodo metadata](.zenodo.json) to prepare a software record.
+Zenodo object [![DOI](https://zenodo.org/badge/github/950767782.svg)](https://doi.org/10.5281/zenodo.24721859)
