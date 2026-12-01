@@ -13,11 +13,13 @@
 #' - Covariate keys: models/[selected_model]/parameter_estimates/covariate_key_table.csv
 #' - Covariate dictionary: data/covariates/mapping_covariate_functions.xlsx
 #' - Stand covariates: data/covariates/XData_hmsc_[metso/control]_[model_id].rds
+#' - Stand geometries: data/metso/treatment_control_stand_v4.gpkg
 #' - Survey covariates: data/covariates/XData_hmsc_coords_[model_id].rds
 #'
 #' OUTPUTS:
 #' - data/covariates/summary_table.html
 #' - data/covariates/summary_table.tex
+#' - METSO and BAU hectare totals printed to the console
 
 library(dplyr)
 library(gtsummary)
@@ -203,6 +205,56 @@ formatted_table <- formatted_table |>
   ) |>
   modify_header(stat_0 ~ paste0("**FBS**  \nN = ", format(nrow(fbs_data), big.mark = ","))) |>
   modify_column_unhide(columns = stat_0)
+
+#---------------------
+# 4c. Calculate hectares represented by unique METSO and BAU stands
+area_stand_years <- bind_rows(
+  tibble::tibble(standid_year = metso_list$polygon_id, Group = "METSO"),
+  tibble::tibble(standid_year = control_list$polygon_id, Group = "BAU")
+) |>
+  mutate(standid = sub("_[0-9]{4}$", "", standid_year))
+
+area_group_counts <- area_stand_years |>
+  group_by(Group) |>
+  summarise(
+    n_stand_years = n_distinct(standid_year),
+    n_unique_stands = n_distinct(standid),
+    .groups = "drop"
+  )
+
+stand_geometry <- sf::st_read(
+  file.path("data", "metso", "treatment_control_stand_v4.gpkg"),
+  quiet = TRUE
+) |>
+  mutate(standid = as.character(standid)) |>
+  filter(standid %in% area_stand_years$standid_year) |>
+  sf::st_transform(3067) |>
+  mutate(standid = sub("_[0-9]{4}$", "", standid)) |>
+  distinct(standid, .keep_all = TRUE)
+
+stand_geometry$area_ha <- as.numeric(sf::st_area(stand_geometry)) / 10000
+
+stand_geometry <- stand_geometry |>
+  sf::st_drop_geometry() |>
+  select(standid, area_ha)
+
+area_summary <- area_stand_years |>
+  distinct(Group, standid) |>
+  left_join(stand_geometry, by = "standid") |>
+  group_by(Group) |>
+  summarise(
+    total_hectares = round(sum(area_ha, na.rm = TRUE), 2),
+    missing_geometries = sum(is.na(area_ha)),
+    .groups = "drop"
+  ) |>
+  left_join(area_group_counts, by = "Group") |>
+  select(Group, n_stand_years, n_unique_stands, total_hectares, missing_geometries)
+
+if (any(area_summary$missing_geometries > 0)) {
+  stop("Some METSO or BAU stands have no matching geometry; hectare totals are incomplete.")
+}
+
+print(area_summary)
 
 # 5. Export to HTML and LaTeX (for Overleaf / elsarticle)
 gt_table <- formatted_table |> 
